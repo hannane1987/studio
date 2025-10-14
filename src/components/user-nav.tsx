@@ -13,8 +13,9 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUser, useAuth } from '@/firebase';
 import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
-import { Loader2, LogIn, LogOut, User as UserIcon } from 'lucide-react';
-import { getAuth, signOut } from 'firebase/auth';
+import { Loader2, LogIn, LogOut, User as UserIcon, History } from 'lucide-react';
+import { signOut } from 'firebase/auth';
+import Link from 'next/link';
 
 export function UserNav() {
   const auth = useAuth();
@@ -67,6 +68,13 @@ export function UserNav() {
             </p>
           </div>
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/history">
+            <History className="mr-2 h-4 w-4" />
+            <span>Conversion History</span>
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleSignOut}>
           <LogOut className="mr-2 h-4 w-4" />

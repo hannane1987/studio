@@ -15,6 +15,11 @@ export default function Home() {
             <UserNav />
           </div>
         </header>
+        <div className="text-center mb-8">
+            <h2 className="text-xl md:text-2xl font-medium text-foreground">
+              Convert any image, any format—instantly and privately.
+            </h2>
+          </div>
         <div className="bg-card p-6 sm:p-8 md:p-10 rounded-xl shadow-lg border">
           <ConversionForm />
         </div>

@@ -46,7 +46,7 @@ const formSchema = z.object({
       })
     )
     .nonempty({ message: "Please upload at least one image." }),
-  imageFormat: z.string().default("jpeg"),
+  imageFormat: z.string().default("png"),
   quality: z.array(z.number()).default([80]),
   additionalInstructions: z.string().optional(),
 });
@@ -65,7 +65,7 @@ export function ConversionForm() {
     resolver: zodResolver(formSchema),
     defaultValues: {
       files: [],
-      imageFormat: "jpeg",
+      imageFormat: "png",
       quality: [80],
       additionalInstructions: "",
     },

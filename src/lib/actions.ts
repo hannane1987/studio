@@ -6,12 +6,9 @@ import {
   getImageConversionOptions,
   type ImageConversionOptionsInput,
 } from "@/ai/flows/image-conversion-options";
-import { PlaceHolderImages } from "./placeholder-images";
 import { initializeFirebase, addDocumentNonBlocking } from "@/firebase";
 import { collection, serverTimestamp } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
 import { headers } from 'next/headers';
-import { getApp } from "firebase/app";
 
 export type ConversionResult = {
   fileName: string;
@@ -33,6 +30,7 @@ const conversionFormSchema = z.object({
         name: z.string(),
         size: z.number(),
         type: z.string(),
+        dataUrl: z.string(),
       })
     )
     .nonempty("Please upload at least one image."),
@@ -50,8 +48,6 @@ const conversionEventSchema = z.object({
 });
 
 async function getUserId() {
-  // HACK: This is a workaround for a bug in Next.js that prevents us from
-  // getting the user from the auth object in a server action.
   const _headers = headers();
   const token = _headers.get('x-authorization');
   if (token) {
@@ -73,6 +69,7 @@ export async function generateOptionsFromNaturalLanguage(
 ) {
   try {
     const options: ImageConversionOptionsInput = {
+      // @ts-ignore
       imageFormat: data.imageFormat,
       compressionLevel: "auto",
       scalingOptions: "auto",
@@ -97,14 +94,12 @@ export async function convertImagesAction(
   // Simulate conversion process
   await new Promise((resolve) => setTimeout(resolve, 1500));
 
-  const thumbnail = PlaceHolderImages.find(p => p.id === 'converted-thumbnail')?.imageUrl ?? '/placeholder.png';
-
   const results: ConversionResult[] = validation.data.files.map((file) => ({
     fileName: `${file.name.split('.').slice(0, -1).join('.')}.${(data.imageFormat || 'jpeg').toLowerCase()}`,
     originalFileName: file.name,
     size: file.size * (data.quality / 100) * (0.8 + Math.random() * 0.1), // Simulate size change based on quality
-    thumbnailUrl: thumbnail,
-    downloadUrl: "#", // In a real app, this would be a URL to the converted file
+    thumbnailUrl: file.dataUrl, // Use original data URL for preview
+    downloadUrl: file.dataUrl, // In a real app, this would be a URL to the converted file blob
   }));
 
   // Simulate a random failure
@@ -123,8 +118,6 @@ export async function logConversionEventAction(
     const userId = await getUserId();
     
     if (!userId) {
-        // This can happen if the user is not signed in.
-        // We will silently fail, but in a real app you might want to handle this differently.
         console.log("No authenticated user found to log event.");
         return;
     }
@@ -142,6 +135,5 @@ export async function logConversionEventAction(
 
   } catch (error) {
     console.error("Failed to log conversion event:", error);
-    // We don't return an error to the client to avoid interrupting the user flow.
   }
 }

@@ -6,6 +6,8 @@ import { CloudUpload, X } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
+import { useToast } from "@/hooks/use-toast";
 
 interface FileWithPreview extends File {
   preview: string;
@@ -18,27 +20,46 @@ interface ImageUploaderProps {
 }
 
 const ALLOWED_FILE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/gif"];
+const formatBadges = ["JPEG", "PNG", "WebP", "GIF", "HEIC"];
 
 export function ImageUploader({ value: files = [], onValueChange, error }: ImageUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
 
   const handleFileChange = useCallback(
     (selectedFiles: FileList | null) => {
       if (!selectedFiles) return;
 
-      const newFiles = Array.from(selectedFiles)
-        .filter((file) => ALLOWED_FILE_TYPES.includes(file.type))
-        .map((file) =>
-          Object.assign(file, {
-            dataUrl: URL.createObjectURL(file),
-          })
-        );
+      const newFiles: File[] = [];
+      const invalidFiles: string[] = [];
+
+      Array.from(selectedFiles).forEach((file) => {
+        if (ALLOWED_FILE_TYPES.includes(file.type)) {
+          newFiles.push(file);
+        } else {
+          invalidFiles.push(file.name);
+        }
+      });
       
-      const fileInfos = newFiles.map(f => ({ name: f.name, size: f.size, type: f.type, dataUrl: f.dataUrl }));
+      if (invalidFiles.length > 0) {
+        toast({
+          variant: "destructive",
+          title: "Unsupported File Type",
+          description: `The following files were not added: ${invalidFiles.join(', ')}`,
+        });
+      }
+
+      const fileInfos = newFiles.map(file => ({ 
+        name: file.name, 
+        size: file.size, 
+        type: file.type, 
+        dataUrl: URL.createObjectURL(file) 
+      }));
+
       onValueChange([...files, ...fileInfos]);
     },
-    [files, onValueChange]
+    [files, onValueChange, toast]
   );
   
   const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
@@ -76,7 +97,7 @@ export function ImageUploader({ value: files = [], onValueChange, error }: Image
     return () => {
       files.forEach((file: any) => URL.revokeObjectURL(file.dataUrl));
     };
-  }, []); // Empty array ensures this runs only on mount and unmount
+  }, []); 
 
   return (
     <div>
@@ -102,14 +123,18 @@ export function ImageUploader({ value: files = [], onValueChange, error }: Image
           onChange={(e) => handleFileChange(e.target.files)}
         />
         {files.length === 0 ? (
-          <div className="text-center space-y-2 text-muted-foreground">
+          <div className="text-center space-y-4 text-muted-foreground">
             <div className="flex justify-center">
               <CloudUpload className="h-10 w-10" />
             </div>
             <p className="font-medium text-foreground">
               Drag & drop your images here
             </p>
-            <p className="text-sm">or click to select files (PNG, JPG, GIF, WebP, HEIC)</p>
+             <div className="flex items-center justify-center flex-wrap gap-2">
+                {formatBadges.map(format => (
+                  <Badge key={format} variant="secondary" className="text-xs">{format}</Badge>
+                ))}
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">

@@ -1,0 +1,136 @@
+{
+  "entities": {
+    "ConversionEvent": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ConversionEvent",
+      "type": "object",
+      "description": "Represents a single image conversion event for analytics purposes.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the conversion event."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N ConversionEvent) Unique identifier of the user who performed the conversion."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of when the conversion occurred.",
+          "format": "date-time"
+        },
+        "inputFormat": {
+          "type": "string",
+          "description": "The format of the original image (e.g., JPEG, PNG)."
+        },
+        "outputFormat": {
+          "type": "string",
+          "description": "The format the image was converted to (e.g., PNG, WebP)."
+        },
+        "quality": {
+          "type": "number",
+          "description": "The quality setting used for the conversion (0-100)."
+        },
+        "fileSizeInput": {
+          "type": "number",
+          "description": "Size in bytes of the original file."
+        },
+        "fileSizeOutput": {
+          "type": "number",
+          "description": "Size in bytes of the converted file."
+        },
+        "conversionSuccess": {
+          "type": "boolean",
+          "description": "Whether the conversion was successful or not."
+        },
+        "errorMessage": {
+          "type": "string",
+          "description": "Error message if the conversion fails. Null if conversion is successful."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "timestamp",
+        "inputFormat",
+        "outputFormat",
+        "quality",
+        "conversionSuccess"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the Smart Image Converter application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        },
+        "creationTimestamp": {
+          "type": "string",
+          "description": "Timestamp of when the user account was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "creationTimestamp"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile information. The 'userId' parameter identifies the user. All documents in this collection share the same security requirements: only the authenticated user (or an admin role which is out of scope) can read/write their profile.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/conversionEvents/{eventId}",
+        "definition": {
+          "entityName": "ConversionEvent",
+          "schema": {
+            "$ref": "#/backend/entities/ConversionEvent"
+          },
+          "description": "Stores conversion events for each user. The 'userId' parameter identifies the user, and the 'eventId' parameter identifies the conversion event. All documents in this subcollection share the same security requirements: only the authenticated user (or an admin role which is out of scope) can read/write their conversion events.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "eventId",
+              "description": "The unique identifier of the conversion event."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to efficiently store user data and conversion events while prioritizing security and scalability. User data is stored under `/users/{userId}`. Conversion events associated with each user are stored in a subcollection `/users/{userId}/conversionEvents/{eventId}`. This structure is chosen because it is highly secure and makes ownership-based security rules simple and efficient.\n\n**Authorization Independence:** The structure ensures authorization independence as each `ConversionEvent` is nested under the corresponding `User` document. Access control is enforced at the `User` and `ConversionEvent` level based on the `userId`. There is no need to `get()` data from other collections to validate access. The `userId` in `ConversionEvent` is technically redundant, but required for clarity and to facilitate potential future use cases.\n\n**QAPs:** Secure `list` operations are achieved by storing conversion events within user-specific subcollections. Rules can easily restrict access to conversion events based on the authenticated user's ID (`request.auth.uid`). Segregation of data based on ownership simplifies rules and prevents unauthorized access. The path-based ownership (`/users/{userId}/conversionEvents/{eventId}`) model ensures that only the user has access to their own conversion events. There are no shared collections; thus, no need for complex filtering in rules."
+  }
+}

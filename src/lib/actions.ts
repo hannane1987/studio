@@ -7,9 +7,13 @@ import {
   type ImageConversionOptionsInput,
 } from "@/ai/flows/image-conversion-options";
 import { PlaceHolderImages } from "./placeholder-images";
+import { initializeFirebase, addDocumentNonBlocking } from "@/firebase";
+import { collection, serverTimestamp } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
 
 export type ConversionResult = {
   fileName: string;
+  originalFileName: string;
   size: number;
   thumbnailUrl: string;
   downloadUrl: string;
@@ -31,7 +35,16 @@ const conversionFormSchema = z.object({
     )
     .nonempty("Please upload at least one image."),
   imageFormat: z.string(),
-  additionalInstructions: z.string(),
+  quality: z.number().min(0).max(100),
+  additionalInstructions: z.string().optional(),
+});
+
+const conversionEventSchema = z.object({
+  inputFormat: z.string(),
+  outputFormat: z.string(),
+  quality: z.number(),
+  fileSizeInput: z.number(),
+  fileSizeOutput: z.number(),
 });
 
 export async function generateOptionsFromNaturalLanguage(
@@ -67,7 +80,8 @@ export async function convertImagesAction(
 
   const results: ConversionResult[] = validation.data.files.map((file) => ({
     fileName: `${file.name.split('.').slice(0, -1).join('.')}.${(data.imageFormat || 'jpeg').toLowerCase()}`,
-    size: file.size * (0.8 + Math.random() * 0.1), // Simulate size change
+    originalFileName: file.name,
+    size: file.size * (data.quality / 100) * (0.8 + Math.random() * 0.1), // Simulate size change based on quality
     thumbnailUrl: thumbnail,
     downloadUrl: "#", // In a real app, this would be a URL to the converted file
   }));
@@ -78,4 +92,38 @@ export async function convertImagesAction(
   }
 
   return { success: true, data: results };
+}
+
+export async function logConversionEventAction(
+  data: z.infer<typeof conversionEventSchema>
+) {
+  try {
+    const { firestore, auth } = initializeFirebase();
+    
+    // This is a server action, but we need to get the currently signed-in user.
+    // In a real app with proper session management, you'd get the user ID from the session.
+    // For this simulation, we'll proceed as if we have a user, but this may not work without a signed-in user.
+    const user = auth.currentUser;
+    if (!user) {
+        // Silently fail if no user. In a real app, you might want to handle this differently
+        // e.g., by prompting sign-in or using anonymous auth.
+        console.log("No authenticated user found to log event.");
+        return;
+    }
+
+    const eventData = {
+      ...data,
+      userId: user.uid,
+      timestamp: serverTimestamp(),
+      conversionSuccess: true,
+      errorMessage: null,
+    };
+
+    const collectionRef = collection(firestore, `users/${user.uid}/conversionEvents`);
+    addDocumentNonBlocking(collectionRef, eventData);
+
+  } catch (error) {
+    console.error("Failed to log conversion event:", error);
+    // We don't return an error to the client to avoid interrupting the user flow.
+  }
 }

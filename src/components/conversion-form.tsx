@@ -8,7 +8,6 @@ import { z } from "zod";
 import {
   Wand2,
   Loader2,
-  ChevronDown,
 } from "lucide-react";
 
 import { ImageUploader } from "@/components/image-uploader";
@@ -27,12 +26,14 @@ import { useDebounce } from "@/hooks/use-debounce";
 import {
   convertImagesAction,
   generateOptionsFromNaturalLanguage,
+  logConversionEventAction,
   type ConversionResult,
 } from "@/lib/actions";
 import type { ImageConversionOptionsOutput } from "@/ai/flows/image-conversion-options";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Card, CardContent } from "./ui/card";
 import { Label } from "./ui/label";
+import { Slider } from "./ui/slider";
 
 const formSchema = z.object({
   files: z
@@ -46,6 +47,7 @@ const formSchema = z.object({
     )
     .nonempty({ message: "Please upload at least one image." }),
   imageFormat: z.string().default("jpeg"),
+  quality: z.array(z.number()).default([80]),
   additionalInstructions: z.string().optional(),
 });
 
@@ -64,14 +66,16 @@ export function ConversionForm() {
     defaultValues: {
       files: [],
       imageFormat: "jpeg",
+      quality: [80],
       additionalInstructions: "",
     },
   });
 
-  const { watch, control, handleSubmit } = form;
+  const { watch, control, handleSubmit, setValue } = form;
   const watchedFiles = watch("files");
   const watchedFormat = watch("imageFormat");
   const watchedInstructions = watch("additionalInstructions");
+  const watchedQuality = watch("quality");
   const debouncedInstructions = useDebounce(watchedInstructions, 750);
 
   const handleGenerateOptions = useCallback(async () => {
@@ -84,11 +88,14 @@ export function ConversionForm() {
       imageFormat: watchedFormat,
       additionalInstructions: debouncedInstructions,
     });
-    if (result.success) {
-      setAiOptions(result.data!);
+    if (result.success && result.data) {
+      setAiOptions(result.data);
+      // Apply AI settings to the form
+      setValue("imageFormat", result.data.format);
+      setValue("quality", [result.data.compression]);
     }
     setIsGeneratingOptions(false);
-  }, [debouncedInstructions, watchedFormat]);
+  }, [debouncedInstructions, watchedFormat, setValue]);
 
   useEffect(() => {
     handleGenerateOptions();
@@ -97,15 +104,29 @@ export function ConversionForm() {
   const onSubmit = (data: FormValues) => {
     setResults([]);
     startTransition(async () => {
-      const fileData = data.files.map(({ name, size, type }) => ({
-        name,
-        size,
-        type,
-      }));
-      const response = await convertImagesAction({ ...data, files: fileData });
+      const submissionData = {
+        ...data,
+        quality: data.quality[0],
+      };
+      const response = await convertImagesAction(submissionData);
 
-      if (response.success) {
-        setResults(response.data!);
+      if (response.success && response.data) {
+        setResults(response.data);
+        
+        // Log conversion events to Firestore
+        response.data.forEach((result) => {
+          const originalFile = data.files.find(f => f.name.startsWith(result.originalFileName));
+          if (originalFile) {
+            logConversionEventAction({
+              inputFormat: originalFile.type,
+              outputFormat: data.imageFormat,
+              quality: data.quality[0],
+              fileSizeInput: originalFile.size,
+              fileSizeOutput: result.size,
+            });
+          }
+        });
+
       } else {
         toast({
           variant: "destructive",
@@ -139,15 +160,15 @@ export function ConversionForm() {
                 <span>Advanced Options</span>
               </div>
             </AccordionTrigger>
-            <AccordionContent className="pt-4 space-y-4">
-               <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-                  <div className="md:col-span-2 space-y-2">
+            <AccordionContent className="pt-4 space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                  <div className="space-y-2">
                     <Label htmlFor="imageFormat">Output Format</Label>
                     <Controller
                       name="imageFormat"
                       control={control}
                       render={({ field }) => (
-                         <Select onValueChange={field.onChange} defaultValue={field.value}>
+                         <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
                             <SelectTrigger id="imageFormat">
                               <SelectValue placeholder="Select format" />
                             </SelectTrigger>
@@ -155,29 +176,49 @@ export function ConversionForm() {
                               <SelectItem value="jpeg">JPEG</SelectItem>
                               <SelectItem value="png">PNG</SelectItem>
                               <SelectItem value="gif">GIF</SelectItem>
-                              <SelectItem value="webp">WEBP</SelectItem>
+                              <SelectItem value="webp">WebP</SelectItem>
                             </SelectContent>
                           </Select>
                       )}
                     />
                   </div>
-                  <div className="md:col-span-3 space-y-2">
-                    <Label htmlFor="additionalInstructions">
-                      Instructions (e.g., "compress to 50kb", "resize to 512x512")
-                    </Label>
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center">
+                       <Label htmlFor="quality">Quality</Label>
+                       <span className="text-sm font-medium text-muted-foreground">{watchedQuality[0]}%</span>
+                    </div>
                     <Controller
-                      name="additionalInstructions"
+                      name="quality"
                       control={control}
                       render={({ field }) => (
-                        <Textarea
-                          id="additionalInstructions"
-                          placeholder="Tell our AI what you want to do..."
-                          {...field}
-                        />
+                         <Slider
+                            id="quality"
+                            min={0}
+                            max={100}
+                            step={1}
+                            value={field.value}
+                            onValueChange={field.onChange}
+                          />
                       )}
                     />
                   </div>
-               </div>
+              </div>
+               <div className="space-y-2">
+                <Label htmlFor="additionalInstructions">
+                  Instructions (e.g., "compress to 50kb", "resize to 512x512")
+                </Label>
+                <Controller
+                  name="additionalInstructions"
+                  control={control}
+                  render={({ field }) => (
+                    <Textarea
+                      id="additionalInstructions"
+                      placeholder="Tell our AI what you want to do..."
+                      {...field}
+                    />
+                  )}
+                />
+              </div>
                
               {(isGeneratingOptions || aiOptions) && (
                 <Card className="bg-muted/50 border-dashed">

@@ -13,7 +13,7 @@ interface ConversionResultsProps {
 }
 
 function formatBytes(bytes: number, decimals = 2) {
-  if (bytes === 0) return '0 Bytes';
+  if (bytes <= 0) return '0 Bytes';
   const k = 1024;
   const dm = decimals < 0 ? 0 : decimals;
   const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
@@ -34,8 +34,8 @@ export function ConversionResults({ results }: ConversionResultsProps) {
                  <Image
                     src={thumbnailPlaceholder.imageUrl}
                     alt={thumbnailPlaceholder.description}
-                    width={200}
-                    height={112}
+                    width={400}
+                    height={225}
                     data-ai-hint={thumbnailPlaceholder.imageHint}
                     className="object-cover w-full h-full"
                   />

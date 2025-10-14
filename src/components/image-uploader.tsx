@@ -2,7 +2,7 @@
 "use client";
 
 import { useRef, useState, useCallback, useEffect } from "react";
-import { CloudUpload, FileImage, X } from "lucide-react";
+import { CloudUpload, X } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
@@ -17,6 +17,8 @@ interface ImageUploaderProps {
   error?: string;
 }
 
+const ALLOWED_FILE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/gif"];
+
 export function ImageUploader({ value: files = [], onValueChange, error }: ImageUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -26,7 +28,7 @@ export function ImageUploader({ value: files = [], onValueChange, error }: Image
       if (!selectedFiles) return;
 
       const newFiles = Array.from(selectedFiles)
-        .filter((file) => file.type.startsWith("image/"))
+        .filter((file) => ALLOWED_FILE_TYPES.includes(file.type))
         .map((file) =>
           Object.assign(file, {
             dataUrl: URL.createObjectURL(file),
@@ -94,7 +96,7 @@ export function ImageUploader({ value: files = [], onValueChange, error }: Image
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept={ALLOWED_FILE_TYPES.join(",")}
           multiple
           className="hidden"
           onChange={(e) => handleFileChange(e.target.files)}
@@ -107,7 +109,7 @@ export function ImageUploader({ value: files = [], onValueChange, error }: Image
             <p className="font-medium text-foreground">
               Drag & drop your images here
             </p>
-            <p className="text-sm">or click to select files</p>
+            <p className="text-sm">or click to select files (PNG, JPG, GIF, WebP, HEIC)</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">

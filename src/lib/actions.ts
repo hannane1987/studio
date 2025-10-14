@@ -10,6 +10,8 @@ import { PlaceHolderImages } from "./placeholder-images";
 import { initializeFirebase, addDocumentNonBlocking } from "@/firebase";
 import { collection, serverTimestamp } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
+import { headers } from 'next/headers';
+import { getApp } from "firebase/app";
 
 export type ConversionResult = {
   fileName: string;
@@ -46,6 +48,25 @@ const conversionEventSchema = z.object({
   fileSizeInput: z.number(),
   fileSizeOutput: z.number(),
 });
+
+async function getUserId() {
+  // HACK: This is a workaround for a bug in Next.js that prevents us from
+  // getting the user from the auth object in a server action.
+  const _headers = headers();
+  const token = _headers.get('x-authorization');
+  if (token) {
+    const { getAuth } = await import('firebase-admin/auth');
+    const { getFirebaseAdminApp } = await import('@/firebase/admin');
+    try {
+      const app = getFirebaseAdminApp();
+      const decodedToken = await getAuth(app).verifyIdToken(token);
+      return decodedToken.uid;
+    } catch(e) {
+      return null;
+    }
+  }
+  return null;
+}
 
 export async function generateOptionsFromNaturalLanguage(
   data: z.infer<typeof naturalLanguageOptionsSchema>
@@ -98,28 +119,25 @@ export async function logConversionEventAction(
   data: z.infer<typeof conversionEventSchema>
 ) {
   try {
-    const { firestore, auth } = initializeFirebase();
+    const { firestore } = initializeFirebase();
+    const userId = await getUserId();
     
-    // This is a server action, but we need to get the currently signed-in user.
-    // In a real app with proper session management, you'd get the user ID from the session.
-    // For this simulation, we'll proceed as if we have a user, but this may not work without a signed-in user.
-    const user = auth.currentUser;
-    if (!user) {
-        // Silently fail if no user. In a real app, you might want to handle this differently
-        // e.g., by prompting sign-in or using anonymous auth.
+    if (!userId) {
+        // This can happen if the user is not signed in.
+        // We will silently fail, but in a real app you might want to handle this differently.
         console.log("No authenticated user found to log event.");
         return;
     }
 
     const eventData = {
       ...data,
-      userId: user.uid,
+      userId: userId,
       timestamp: serverTimestamp(),
       conversionSuccess: true,
       errorMessage: null,
     };
 
-    const collectionRef = collection(firestore, `users/${user.uid}/conversionEvents`);
+    const collectionRef = collection(firestore, `users/${userId}/conversionEvents`);
     addDocumentNonBlocking(collectionRef, eventData);
 
   } catch (error) {

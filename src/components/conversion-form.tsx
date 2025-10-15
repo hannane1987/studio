@@ -99,9 +99,10 @@ async function performConversion(
             const ctx = canvas.getContext('2d');
             if (!ctx) return reject(new Error('Could not get canvas context'));
             
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(img, 0, 0, newWidth, newHeight);
 
-            const qualityArgument = outputFormat === 'png' ? undefined : quality / 100;
+            const qualityArgument = ['png', 'gif'].includes(outputFormat) ? undefined : quality / 100;
 
             canvas.toBlob(
               (resizedBlob) => {
@@ -156,7 +157,7 @@ async function performConversion(
             ctx.drawImage(img, 0, 0, newWidth, newHeight);
             
             const mimeType = `image/${outputFormat}`;
-            const qualityArgument = outputFormat === 'png' ? undefined : quality / 100;
+            const qualityArgument = ['png', 'gif'].includes(outputFormat) ? undefined : quality / 100;
   
             canvas.toBlob(
               (blob) => {
@@ -203,7 +204,7 @@ export function ConversionForm() {
   const debouncedInstructions = useDebounce(watchedInstructions, 750);
   const debouncedQuality = useDebounce(watchedQuality, 300);
 
-  const showQualitySlider = !["png"].includes(watchedFormat);
+  const showQualitySlider = ["jpeg", "webp", "avif"].includes(watchedFormat);
 
   const handleGenerateOptions = useCallback(async () => {
     if (!debouncedInstructions || debouncedInstructions.trim().length < 5) {
@@ -236,13 +237,14 @@ export function ConversionForm() {
         const fileInfo = watchedFiles[0];
         const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
         const quality = showQualitySlider ? debouncedQuality[0] : 100;
-        const estimatedBlob = await performConversion(file, watchedFormat, quality);
+        const resizeOptions = aiOptions?.resize;
+        const estimatedBlob = await performConversion(file, watchedFormat, quality, resizeOptions);
         setEstimatedSize(estimatedBlob.size);
     } catch (error) {
         console.error("Could not estimate file size:", error);
         setEstimatedSize(null);
     }
-  }, [watchedFiles, watchedFormat, debouncedQuality, showQualitySlider]);
+  }, [watchedFiles, watchedFormat, debouncedQuality, showQualitySlider, aiOptions]);
 
   useEffect(() => {
     updateEstimatedSize();
@@ -462,5 +464,7 @@ export function ConversionForm() {
     </div>
   );
 }
+
+    
 
     

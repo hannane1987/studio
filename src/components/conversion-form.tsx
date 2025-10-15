@@ -57,6 +57,7 @@ async function performConversion(
         png: 'PNG',
         webp: 'WEBP',
         gif: 'GIF',
+        avif: 'AVIF'
       } as const;
 
       const targetFormat = formatMap[outputFormat as keyof typeof formatMap] || 'JPEG';
@@ -346,7 +347,7 @@ export function ConversionForm() {
                 </div>
                  <div className="space-y-2">
                   <Label htmlFor="additionalInstructions">
-                    Instructions (e.g., "format: webp", "compression: 50")
+                    Instructions
                   </Label>
                   <Controller
                     name="additionalInstructions"

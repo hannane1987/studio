@@ -4,11 +4,27 @@
 import { z } from "zod";
 import {
   getImageConversionOptions,
-  type ImageConversionOptionsInput,
 } from "@/ai/flows/image-conversion-options";
 import { initializeFirebase, addDocumentNonBlocking } from "@/firebase";
 import { collection, serverTimestamp } from "firebase/firestore";
 import { headers } from 'next/headers';
+
+
+export const ImageConversionOptionsInputSchema = z.object({
+  additionalInstructions: z.string().describe('The desired conversion options expressed in natural language.'),
+});
+export type ImageConversionOptionsInput = z.infer<typeof ImageConversionOptionsInputSchema>;
+
+export const ImageConversionOptionsOutputSchema = z.object({
+  format: z.string().describe('The determined image format.'),
+  compression: z.number().describe('The determined compression level (0-100).'),
+  resize: z.object({
+    width: z.number().optional().describe('The determined width for resizing.'),
+    height: z.number().optional().describe('The determined height for resizing.'),
+  }).optional().describe('The determined resizing options.'),
+});
+export type ImageConversionOptionsOutput = z.infer<typeof ImageConversionOptionsOutputSchema>;
+
 
 export type ConversionResult = {
   fileName: string;
@@ -17,11 +33,6 @@ export type ConversionResult = {
   thumbnailUrl: string;
   downloadUrl: string;
 };
-
-const naturalLanguageOptionsSchema = z.object({
-  imageFormat: z.string(),
-  additionalInstructions: z.string(),
-});
 
 const conversionFormSchema = z.object({
   files: z
@@ -65,17 +76,10 @@ async function getUserId() {
 }
 
 export async function generateOptionsFromNaturalLanguage(
-  data: z.infer<typeof naturalLanguageOptionsSchema>
+  data: z.infer<typeof ImageConversionOptionsInputSchema>
 ) {
   try {
-    const options: ImageConversionOptionsInput = {
-      // @ts-ignore
-      imageFormat: data.imageFormat,
-      compressionLevel: "auto",
-      scalingOptions: "auto",
-      additionalInstructions: data.additionalInstructions,
-    };
-    const result = await getImageConversionOptions(options);
+    const result = await getImageConversionOptions(data);
     return { success: true, data: result };
   } catch (error) {
     return { success: false, error: "Failed to generate options from AI." };

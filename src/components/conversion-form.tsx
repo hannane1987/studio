@@ -73,7 +73,6 @@ export function ConversionForm() {
 
   const { watch, control, handleSubmit, setValue } = form;
   const watchedFiles = watch("files");
-  const watchedFormat = watch("imageFormat");
   const watchedInstructions = watch("additionalInstructions");
   const watchedQuality = watch("quality");
   const debouncedInstructions = useDebounce(watchedInstructions, 750);
@@ -85,7 +84,6 @@ export function ConversionForm() {
     }
     setIsGeneratingOptions(true);
     const result = await generateOptionsFromNaturalLanguage({
-      imageFormat: watchedFormat,
       additionalInstructions: debouncedInstructions,
     });
     if (result.success && result.data) {
@@ -95,7 +93,7 @@ export function ConversionForm() {
       setValue("quality", [result.data.compression]);
     }
     setIsGeneratingOptions(false);
-  }, [debouncedInstructions, watchedFormat, setValue]);
+  }, [debouncedInstructions, setValue]);
 
   useEffect(() => {
     handleGenerateOptions();

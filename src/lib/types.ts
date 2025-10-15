@@ -8,7 +8,6 @@ export type ImageConversionOptionsInput = z.infer<typeof ImageConversionOptionsI
 
 export const ImageConversionOptionsOutputSchema = z.object({
   format: z.string().optional().describe('The determined image format. Must be one of: jpeg, png, gif, webp, avif.'),
-  compression: z.number().optional().describe('The determined compression level (0-100).'),
   resize: z.object({
     width: z.number().optional().describe('The determined width for resizing.'),
     height: z.number().optional().describe('The determined height for resizing.'),

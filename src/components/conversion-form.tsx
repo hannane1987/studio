@@ -45,6 +45,15 @@ async function dataUrlToFile(dataUrl: string, fileName: string): Promise<File> {
     return new File([blob], fileName, { type: blob.type });
 }
 
+function formatBytes(bytes: number, decimals = 2) {
+    if (!bytes || bytes <= 0) return '0 Bytes';
+    const k = 1024;
+    const dm = decimals < 0 ? 0 : decimals;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+  }
+
 // Main conversion function moved to the client
 async function performConversion(
     file: File,
@@ -174,6 +183,7 @@ export function ConversionForm() {
   const [isPending, startTransition] = useTransition();
   const [results, setResults] = useState<ConversionResult[]>([]);
   const { toast } = useToast();
+  const [estimatedSize, setEstimatedSize] = useState<number | null>(null);
 
   const [aiOptions, setAiOptions] = useState<ImageConversionOptionsOutput | null>(null);
   const [isGeneratingOptions, setIsGeneratingOptions] = useState(false);
@@ -192,7 +202,9 @@ export function ConversionForm() {
   const watchedFiles = watch("files");
   const watchedInstructions = watch("additionalInstructions");
   const watchedQuality = watch("quality");
+  const watchedFormat = watch("imageFormat");
   const debouncedInstructions = useDebounce(watchedInstructions, 750);
+  const debouncedQuality = useDebounce(watchedQuality, 300);
 
   const handleGenerateOptions = useCallback(async () => {
     if (!debouncedInstructions || debouncedInstructions.trim().length < 5) {
@@ -206,7 +218,7 @@ export function ConversionForm() {
     if (result.success && result.data) {
       setAiOptions(result.data);
       if (result.data.format) setValue("imageFormat", result.data.format);
-      if (result.data.compression) setValue("quality", [result.data.compression]);
+      // We no longer set quality from AI
     }
     setIsGeneratingOptions(false);
   }, [debouncedInstructions, setValue]);
@@ -215,9 +227,32 @@ export function ConversionForm() {
     handleGenerateOptions();
   }, [handleGenerateOptions]);
 
+
+  const updateEstimatedSize = useCallback(async () => {
+    if (watchedFiles.length === 0) {
+      setEstimatedSize(null);
+      return;
+    }
+    try {
+        const fileInfo = watchedFiles[0];
+        const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
+        const estimatedBlob = await performConversion(file, watchedFormat, debouncedQuality[0]);
+        setEstimatedSize(estimatedBlob.size);
+    } catch (error) {
+        console.error("Could not estimate file size:", error);
+        setEstimatedSize(null);
+    }
+  }, [watchedFiles, watchedFormat, debouncedQuality]);
+
+  useEffect(() => {
+    updateEstimatedSize();
+  }, [updateEstimatedSize]);
+
+
   const handleReset = () => {
     setResults([]);
     setAiOptions(null);
+    setEstimatedSize(null);
     reset({
       files: [],
       imageFormat: "png",
@@ -234,14 +269,13 @@ export function ConversionForm() {
           const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
           
           const outputFormat = aiOptions?.format || data.imageFormat;
-          const quality = aiOptions?.compression ? [aiOptions.compression] : data.quality;
+          const quality = data.quality;
           
           const convertedBlob = await performConversion(file, outputFormat, quality[0], aiOptions?.resize);
           
           const originalFileName = file.name.split('.').slice(0, -1).join('.');
           const newFileName = `${originalFileName}.${outputFormat.toLowerCase()}`;
           
-          // Log the successful conversion
           logConversionEventAction({
             inputFormat: file.type,
             outputFormat: outputFormat,
@@ -345,11 +379,16 @@ export function ConversionForm() {
                             />
                         )}
                       />
+                      {watchedFiles.length > 0 && estimatedSize !== null && (
+                         <p className="text-xs text-muted-foreground text-center">
+                            Estimated size: <span className="font-medium text-foreground">{formatBytes(estimatedSize)}</span>
+                         </p>
+                      )}
                     </div>
                 </div>
                  <div className="space-y-2">
                   <Label htmlFor="additionalInstructions">
-                    Or, tell the AI what you want
+                    Or, tell the AI what you want (Format & Resize only)
                   </Label>
                   <Controller
                     name="additionalInstructions"
@@ -362,9 +401,6 @@ export function ConversionForm() {
                       />
                     )}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    Note: The AI can set quality (0-100), but not a target file size (e.g., 15kb).
-                  </p>
                 </div>
                  
                 {(isGeneratingOptions || aiOptions) && (
@@ -382,19 +418,18 @@ export function ConversionForm() {
                               <AlertCircle className="h-4 w-4" />
                               <AlertTitle>Target File Size Not Supported</AlertTitle>
                               <AlertDescription>
-                                The app does not yet support converting to a specific file size like "{aiOptions.targetFileSize}". This feature is coming soon!
+                                The app does not yet support converting to a specific file size like "{aiOptions.targetFileSize}". Please use the Quality slider to adjust file size.
                               </AlertDescription>
                             </Alert>
                           )}
                           <p className="font-medium text-foreground">AI Settings Applied:</p>
                           <ul className="list-disc list-inside text-muted-foreground space-y-1">
                             {aiOptions.format && <li>Format: <span className="font-semibold text-foreground">{aiOptions.format}</span></li>}
-                            {aiOptions.compression && <li>Compression: <span className="font-semibold text-foreground">{aiOptions.compression}%</span></li>}
                             {aiOptions.resize && (
                               <li>Resize: <span className="font-semibold text-foreground">{aiOptions.resize.width || 'auto'}px &times; {aiOptions.resize.height || 'auto'}px</span></li>
                             )}
-                             {!aiOptions.format && !aiOptions.compression && !aiOptions.resize && !aiOptions.targetFileSize && (
-                              <li>No specific settings were detected. Using manual settings.</li>
+                             {!aiOptions.format && !aiOptions.resize && (
+                              <li>No format or resize settings were detected. Using manual settings.</li>
                             )}
                           </ul>
                         </div>
@@ -427,5 +462,3 @@ export function ConversionForm() {
     </div>
   );
 }
-
-    

@@ -204,7 +204,7 @@ export function ConversionForm() {
   const debouncedInstructions = useDebounce(watchedInstructions, 750);
   const debouncedQuality = useDebounce(watchedQuality, 300);
 
-  const showQualitySlider = ["jpeg", "webp", "avif"].includes(watchedFormat);
+  const showQualitySlider = ["jpeg", "webp", "avif", "gif"].includes(watchedFormat);
 
   const handleGenerateOptions = useCallback(async () => {
     if (!debouncedInstructions || debouncedInstructions.trim().length < 5) {
@@ -382,9 +382,9 @@ export function ConversionForm() {
             </div>
 
             {watchedFiles.length > 0 && estimatedSize !== null && (
-               <div className="text-sm text-muted-foreground text-center">
+               <p className="text-xs text-muted-foreground text-center">
                   Estimated size: <span className="font-medium text-foreground">{formatBytes(estimatedSize)}</span>
-               </div>
+               </p>
             )}
 
              <div className="space-y-2">
@@ -464,6 +464,8 @@ export function ConversionForm() {
     </div>
   );
 }
+
+    
 
     
 

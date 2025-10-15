@@ -149,6 +149,9 @@ async function performConversion(
 
             const ctx = canvas.getContext('2d');
             if (!ctx) return reject(new Error('Could not get canvas context'));
+
+            // Clear the canvas to handle transparency correctly
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
             
             ctx.drawImage(img, 0, 0, newWidth, newHeight);
             
@@ -200,6 +203,8 @@ export function ConversionForm() {
   const debouncedInstructions = useDebounce(watchedInstructions, 750);
   const debouncedQuality = useDebounce(watchedQuality, 300);
 
+  const showQualitySlider = !["png"].includes(watchedFormat);
+
   const handleGenerateOptions = useCallback(async () => {
     if (!debouncedInstructions || debouncedInstructions.trim().length < 5) {
       setAiOptions(null);
@@ -232,14 +237,14 @@ export function ConversionForm() {
         const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
         // For PNG, quality is not applicable, so we use a default of 100 for the estimation logic
         // For other formats, we use the debounced quality from the slider
-        const quality = watchedFormat === 'png' ? 100 : debouncedQuality[0];
+        const quality = showQualitySlider ? debouncedQuality[0] : 100;
         const estimatedBlob = await performConversion(file, watchedFormat, quality);
         setEstimatedSize(estimatedBlob.size);
     } catch (error) {
         console.error("Could not estimate file size:", error);
         setEstimatedSize(null);
     }
-  }, [watchedFiles, watchedFormat, debouncedQuality]);
+  }, [watchedFiles, watchedFormat, debouncedQuality, showQualitySlider]);
 
   useEffect(() => {
     updateEstimatedSize();
@@ -267,7 +272,7 @@ export function ConversionForm() {
           
           const outputFormat = aiOptions?.format || data.imageFormat;
           // For PNG, quality is not applicable, so we pass 100.
-          const quality = outputFormat === 'png' ? 100 : data.quality[0];
+          const quality = !["png"].includes(outputFormat) ? data.quality[0] : 100;
           
           const convertedBlob = await performConversion(file, outputFormat, quality, aiOptions?.resize);
           
@@ -328,7 +333,7 @@ export function ConversionForm() {
           />
           
           <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                 <div className="space-y-2">
                   <Label htmlFor="imageFormat">Output Format</Label>
                   <Controller
@@ -350,28 +355,31 @@ export function ConversionForm() {
                     )}
                   />
                 </div>
-                {watchedFormat !== 'png' && (
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center">
-                       <Label htmlFor="quality">Quality</Label>
-                       <span className="font-medium text-muted-foreground text-sm">{watchedQuality[0]}%</span>
-                    </div>
-                    <Controller
-                      name="quality"
-                      control={control}
-                      render={({ field }) => (
-                         <Slider
-                            id="quality"
-                            min={0}
-                            max={100}
-                            step={1}
-                            value={field.value}
-                            onValueChange={field.onChange}
-                          />
-                      )}
-                    />
-                  </div>
-                )}
+                
+                <div className="space-y-2">
+                  {showQualitySlider && (
+                    <>
+                      <div className="flex justify-between items-center">
+                         <Label htmlFor="quality">Quality</Label>
+                         <span className="font-medium text-muted-foreground text-sm">{watchedQuality[0]}%</span>
+                      </div>
+                      <Controller
+                        name="quality"
+                        control={control}
+                        render={({ field }) => (
+                           <Slider
+                              id="quality"
+                              min={0}
+                              max={100}
+                              step={1}
+                              value={field.value}
+                              onValueChange={field.onChange}
+                            />
+                        )}
+                      />
+                    </>
+                  )}
+                </div>
             </div>
 
             {watchedFiles.length > 0 && estimatedSize !== null && (
@@ -459,6 +467,3 @@ export function ConversionForm() {
 }
 
     
-
-    
-

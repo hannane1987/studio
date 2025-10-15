@@ -8,7 +8,8 @@ import {
 import { initializeFirebase, addDocumentNonBlocking } from "@/firebase";
 import { collection, serverTimestamp } from "firebase/firestore";
 import { headers } from 'next/headers';
-import type { ConversionResult, conversionFormSchema, conversionEventSchema } from "@/lib/types";
+import type { ConversionResult } from "@/lib/types";
+import { conversionFormSchema, conversionEventSchema } from "@/lib/types";
 import heicConvert from 'heic-convert';
 
 
@@ -89,6 +90,12 @@ async function performConversion(
             const ctx = canvas.getContext('2d');
             if (!ctx) return reject(new Error('Could not get canvas context'));
             
+            // For PNGs with transparency, we need to make sure the background is not black
+            if (file.type === 'image/png' && outputFormat !== 'png') {
+              ctx.fillStyle = '#fff'; // Set background to white
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
             ctx.drawImage(img, 0, 0);
             
             const mimeType = `image/${outputFormat}`;

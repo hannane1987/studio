@@ -9,7 +9,6 @@ import {
   Wand2,
   Loader2,
 } from "lucide-react";
-
 import { ImageUploader } from "@/components/image-uploader";
 import { ConversionResults } from "@/components/conversion-results";
 import { Button } from "@/components/ui/button";
@@ -57,7 +56,7 @@ async function performConversion(
         jpeg: 'JPEG',
         png: 'PNG',
         webp: 'WEBP',
-        gif: 'GIF'
+        gif: 'GIF',
       } as const;
 
       const targetFormat = formatMap[outputFormat as keyof typeof formatMap] || 'JPEG';
@@ -318,6 +317,7 @@ export function ConversionForm() {
                                 <SelectItem value="png">PNG</SelectItem>
                                 <SelectItem value="gif">GIF</SelectItem>
                                 <SelectItem value="webp">WebP</SelectItem>
+                                <SelectItem value="avif">AVIF</SelectItem>
                               </SelectContent>
                             </Select>
                         )}
@@ -346,7 +346,7 @@ export function ConversionForm() {
                 </div>
                  <div className="space-y-2">
                   <Label htmlFor="additionalInstructions">
-                    Instructions (e.g., "format: webp", "resize: 512x512")
+                    Instructions (e.g., "format: webp", "compression: 50")
                   </Label>
                   <Controller
                     name="additionalInstructions"
@@ -354,7 +354,7 @@ export function ConversionForm() {
                     render={({ field }) => (
                       <Textarea
                         id="additionalInstructions"
-                        placeholder="e.g., compression: 50, resize: 512x512"
+                        placeholder="e.g., format: webp, compression: 75"
                         {...field}
                       />
                     )}

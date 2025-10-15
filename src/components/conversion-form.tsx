@@ -235,8 +235,6 @@ export function ConversionForm() {
     try {
         const fileInfo = watchedFiles[0];
         const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
-        // For PNG, quality is not applicable, so we use a default of 100 for the estimation logic
-        // For other formats, we use the debounced quality from the slider
         const quality = showQualitySlider ? debouncedQuality[0] : 100;
         const estimatedBlob = await performConversion(file, watchedFormat, quality);
         setEstimatedSize(estimatedBlob.size);
@@ -271,8 +269,7 @@ export function ConversionForm() {
           const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
           
           const outputFormat = aiOptions?.format || data.imageFormat;
-          // For PNG, quality is not applicable, so we pass 100.
-          const quality = !["png"].includes(outputFormat) ? data.quality[0] : 100;
+          const quality = showQualitySlider ? data.quality[0] : 100;
           
           const convertedBlob = await performConversion(file, outputFormat, quality, aiOptions?.resize);
           

@@ -393,8 +393,8 @@ export function ConversionForm() {
                             {aiOptions.resize && (
                               <li>Resize: <span className="font-semibold text-foreground">{aiOptions.resize.width || 'auto'}px &times; {aiOptions.resize.height || 'auto'}px</span></li>
                             )}
-                             {!aiOptions.format && !aiOptions.compression && !aiOptions.resize && (
-                              <li>No specific settings were detected.</li>
+                             {!aiOptions.format && !aiOptions.compression && !aiOptions.resize && !aiOptions.targetFileSize && (
+                              <li>No specific settings were detected. Using manual settings.</li>
                             )}
                           </ul>
                         </div>

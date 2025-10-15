@@ -1,7 +1,32 @@
+
 import { ConversionForm } from '@/components/conversion-form';
 import { ShieldCheck } from 'lucide-react';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC"];
+
+const faqItems = [
+  {
+    question: "Is my image ever uploaded to a server or stored?",
+    answer: "No—your images are converted instantly and privately, directly in your browser. Files never leave your device."
+  },
+  {
+    question: "Which image formats can I convert?",
+    answer: "You can convert between JPEG, PNG, GIF, AVIF, WebP, and HEIC. More formats are coming soon!"
+  },
+  {
+    question: "Does converting an image reduce quality?",
+    answer: "You’re always in control: for lossy formats (like JPEG), you can adjust quality before converting. Lossless formats (like PNG) keep original quality."
+  },
+  {
+    question: "Are there any limits or costs?",
+    answer: "This tool is free for personal use, and you can convert as many images as you want. There are no hidden charges or watermarks."
+  },
+  {
+    question: "I need to resize or compress my image. Is it possible?",
+    answer: "Yes! Just type your requirements (like “resize to 500px wide” or “compress to 80%”) in the instructions box and the tool will handle it for you."
+  }
+];
 
 function FormatIcon({ format }: { format: string }) {
   return (
@@ -49,6 +74,20 @@ export default function Home() {
         <p className="text-sm text-muted-foreground">
           Files never leave your device. 100% browser privacy.
         </p>
+      </section>
+
+      <section className="mx-auto max-w-3xl py-12 md:py-20">
+        <h2 className="text-center text-3xl font-bold mb-8 font-headline">Frequently Asked Questions</h2>
+        <Accordion type="single" collapsible className="w-full">
+          {faqItems.map((item, index) => (
+            <AccordionItem value={`item-${index + 1}`} key={index}>
+              <AccordionTrigger className="text-left">{item.question}</AccordionTrigger>
+              <AccordionContent className="text-muted-foreground">
+                {item.answer}
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
       </section>
     </div>
   );

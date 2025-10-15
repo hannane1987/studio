@@ -13,6 +13,7 @@ export const ImageConversionOptionsOutputSchema = z.object({
     width: z.number().optional().describe('The determined width for resizing.'),
     height: z.number().optional().describe('The determined height for resizing.'),
   }).optional().describe('The determined resizing options.'),
+  targetFileSize: z.string().optional().describe("If the user specified a target file size (e.g., '100kb', '2MB'), this field should contain that value as a string. This is for informational purposes only."),
 });
 export type ImageConversionOptionsOutput = z.infer<typeof ImageConversionOptionsOutputSchema>;
 

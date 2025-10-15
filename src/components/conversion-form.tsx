@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   Wand2,
   Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { ImageUploader } from "@/components/image-uploader";
 import { ConversionResults } from "@/components/conversion-results";
@@ -33,6 +34,7 @@ import { Slider } from "./ui/slider";
 import type { ImageConversionOptionsOutput, ConversionResult } from "@/lib/types";
 import { conversionFormSchema as formSchema } from "@/lib/types";
 import heicConvert from 'heic-convert';
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 
 type FormValues = z.infer<typeof formSchema>;
 
@@ -372,12 +374,24 @@ export function ConversionForm() {
                         </div>
                       ) : aiOptions ? (
                         <div className="space-y-1">
+                           {aiOptions.targetFileSize && (
+                            <Alert variant="default" className="mb-4 bg-background">
+                              <AlertCircle className="h-4 w-4" />
+                              <AlertTitle>Target File Size Not Supported</AlertTitle>
+                              <AlertDescription>
+                                The app does not yet support converting to a specific file size like "{aiOptions.targetFileSize}". This feature is coming soon!
+                              </AlertDescription>
+                            </Alert>
+                          )}
                           <p className="font-medium text-foreground">AI Settings Applied:</p>
                           <ul className="list-disc list-inside text-muted-foreground space-y-1">
                             {aiOptions.format && <li>Format: <span className="font-semibold text-foreground">{aiOptions.format}</span></li>}
                             {aiOptions.compression && <li>Compression: <span className="font-semibold text-foreground">{aiOptions.compression}%</span></li>}
                             {aiOptions.resize && (
                               <li>Resize: <span className="font-semibold text-foreground">{aiOptions.resize.width || 'auto'}px &times; {aiOptions.resize.height || 'auto'}px</span></li>
+                            )}
+                             {!aiOptions.format && !aiOptions.compression && !aiOptions.resize && (
+                              <li>No specific settings were detected.</li>
                             )}
                           </ul>
                         </div>

@@ -48,7 +48,8 @@ async function dataUrlToFile(dataUrl: string, fileName: string): Promise<File> {
 async function performConversion(
     file: File,
     outputFormat: string,
-    quality: number
+    quality: number,
+    resize?: { width?: number; height?: number }
   ): Promise<Blob> {
     
     if (file.type === 'image/heic' || file.name.toLowerCase().endsWith('.heic')) {
@@ -68,8 +69,46 @@ async function performConversion(
         quality: quality / 100
       });
 
+      // heic-convert does not support resizing, so we must do it on a canvas
       const mimeType = `image/${outputFormat}`;
-      return new Blob([new Uint8Array(resultBuffer)], { type: mimeType });
+      const blob = new Blob([new Uint8Array(resultBuffer)], { type: mimeType });
+
+      if (!resize || (!resize.width && !resize.height)) {
+        return blob;
+      }
+      
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(blob);
+      return new Promise((resolve, reject) => {
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const newWidth = resize.width || (img.width * (resize.height! / img.height));
+            const newHeight = resize.height || (img.height * (resize.width! / img.width));
+            canvas.width = newWidth;
+            canvas.height = newHeight;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return reject(new Error('Could not get canvas context'));
+            
+            ctx.drawImage(img, 0, 0, newWidth, newHeight);
+
+            const qualityArgument = quality / 100;
+
+            canvas.toBlob(
+              (resizedBlob) => {
+                if (!resizedBlob) return reject(new Error('Canvas toBlob returned null'));
+                resolve(resizedBlob);
+                URL.revokeObjectURL(objectUrl);
+              },
+              mimeType,
+              qualityArgument
+            );
+        }
+        img.onerror = (err) => {
+          reject(err);
+          URL.revokeObjectURL(objectUrl);
+        }
+        img.src = objectUrl;
+      })
     }
     
     return new Promise((resolve, reject) => {
@@ -78,8 +117,26 @@ async function performConversion(
           const img = new Image();
           img.onload = () => {
             const canvas = document.createElement('canvas');
-            canvas.width = img.width;
-            canvas.height = img.height;
+            
+            let newWidth = img.width;
+            let newHeight = img.height;
+
+            if (resize && (resize.width || resize.height)) {
+              if (resize.width && resize.height) {
+                newWidth = resize.width;
+                newHeight = resize.height;
+              } else if (resize.width) {
+                newWidth = resize.width;
+                newHeight = img.height * (resize.width / img.width);
+              } else { // resize.height
+                newHeight = resize.height!;
+                newWidth = img.width * (resize.height! / img.height);
+              }
+            }
+            
+            canvas.width = newWidth;
+            canvas.height = newHeight;
+
             const ctx = canvas.getContext('2d');
             if (!ctx) return reject(new Error('Could not get canvas context'));
             
@@ -88,7 +145,7 @@ async function performConversion(
               ctx.fillRect(0, 0, canvas.width, canvas.height);
             }
 
-            ctx.drawImage(img, 0, 0);
+            ctx.drawImage(img, 0, 0, newWidth, newHeight);
             
             const mimeType = `image/${outputFormat}`;
             const qualityArgument = quality / 100;
@@ -146,8 +203,8 @@ export function ConversionForm() {
     });
     if (result.success && result.data) {
       setAiOptions(result.data);
-      setValue("imageFormat", result.data.format);
-      setValue("quality", [result.data.compression]);
+      if (result.data.format) setValue("imageFormat", result.data.format);
+      if (result.data.compression) setValue("quality", [result.data.compression]);
     }
     setIsGeneratingOptions(false);
   }, [debouncedInstructions, setValue]);
@@ -163,7 +220,7 @@ export function ConversionForm() {
         const conversionPromises = data.files.map(async (fileInfo) => {
           const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
           
-          const convertedBlob = await performConversion(file, data.imageFormat, data.quality[0]);
+          const convertedBlob = await performConversion(file, data.imageFormat, data.quality[0], aiOptions?.resize);
           
           const originalFileName = file.name.split('.').slice(0, -1).join('.');
           const newFileName = `${originalFileName}.${data.imageFormat.toLowerCase()}`;
@@ -295,8 +352,8 @@ export function ConversionForm() {
                       <div className="space-y-1">
                         <p className="font-medium text-foreground">AI Settings Applied:</p>
                         <ul className="list-disc list-inside text-muted-foreground space-y-1">
-                          <li>Format: <span className="font-semibold text-foreground">{aiOptions.format}</span></li>
-                          <li>Compression: <span className="font-semibold text-foreground">{aiOptions.compression}%</span></li>
+                          {aiOptions.format && <li>Format: <span className="font-semibold text-foreground">{aiOptions.format}</span></li>}
+                          {aiOptions.compression && <li>Compression: <span className="font-semibold text-foreground">{aiOptions.compression}%</span></li>}
                           {aiOptions.resize && (
                             <li>Resize: <span className="font-semibold text-foreground">{aiOptions.resize.width}px &times; {aiOptions.resize.height}px</span></li>
                           )}
@@ -337,3 +394,5 @@ export function ConversionForm() {
     </div>
   );
 }
+
+    

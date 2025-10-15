@@ -14,8 +14,8 @@ export async function getImageConversionOptions(input: ImageConversionOptionsInp
   const compressionMatch = additionalInstructions.match(/compression:\s*(\d+)/);
   const resizeMatch = additionalInstructions.match(/resize:\s*(\d+)\s*x\s*(\d+)/);
   
-  const format = formatMatch ? formatMatch[1] : 'jpeg';
-  const compression = compressionMatch ? parseInt(compressionMatch[1], 10) : 80;
+  const format = formatMatch ? formatMatch[1] : undefined;
+  const compression = compressionMatch ? parseInt(compressionMatch[1], 10) : undefined;
   const resize = resizeMatch ? { width: parseInt(resizeMatch[1], 10), height: parseInt(resizeMatch[2], 10) } : undefined;
   
   return {
@@ -24,3 +24,5 @@ export async function getImageConversionOptions(input: ImageConversionOptionsInp
     resize,
   };
 }
+
+    

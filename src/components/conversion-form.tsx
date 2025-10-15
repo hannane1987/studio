@@ -24,7 +24,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useDebounce } from "@/hooks/use-debounce";
 import {
-  convertImagesAction,
   generateOptionsFromNaturalLanguage,
   logConversionEventAction
 } from "@/lib/actions";
@@ -34,8 +33,83 @@ import { Label } from "./ui/label";
 import { Slider } from "./ui/slider";
 import type { ImageConversionOptionsOutput, ConversionResult } from "@/lib/types";
 import { conversionFormSchema as formSchema } from "@/lib/types";
+import heicConvert from 'heic-convert';
 
 type FormValues = z.infer<typeof formSchema>;
+
+// Helper to convert a dataURL to a File object
+async function dataUrlToFile(dataUrl: string, fileName: string): Promise<File> {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    return new File([blob], fileName, { type: blob.type });
+}
+
+// Main conversion function moved to the client
+async function performConversion(
+    file: File,
+    outputFormat: string,
+    quality: number
+  ): Promise<Blob> {
+    
+    if (file.type === 'image/heic' || file.name.toLowerCase().endsWith('.heic')) {
+      const formatMap = {
+        jpeg: 'JPEG',
+        png: 'PNG',
+        webp: 'WEBP',
+        gif: 'GIF'
+      } as const;
+
+      const targetFormat = formatMap[outputFormat as keyof typeof formatMap] || 'JPEG';
+      
+      const buffer = await file.arrayBuffer();
+      const resultBuffer = await heicConvert({
+        buffer: Buffer.from(buffer),
+        format: targetFormat,
+        quality: quality / 100
+      });
+
+      const mimeType = `image/${outputFormat}`;
+      return new Blob([new Uint8Array(resultBuffer)], { type: mimeType });
+    }
+    
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return reject(new Error('Could not get canvas context'));
+            
+            if (file.type === 'image/png' && outputFormat !== 'png') {
+              ctx.fillStyle = '#fff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
+            ctx.drawImage(img, 0, 0);
+            
+            const mimeType = `image/${outputFormat}`;
+            const qualityArgument = quality / 100;
+  
+            canvas.toBlob(
+              (blob) => {
+                if (!blob) return reject(new Error('Canvas toBlob returned null'));
+                resolve(blob);
+              },
+              mimeType,
+              qualityArgument
+            );
+          };
+          img.onerror = (err) => reject(err);
+          img.src = event.target?.result as string;
+        };
+        reader.onerror = (err) => reject(err);
+        reader.readAsDataURL(file);
+    });
+}
+
 
 export function ConversionForm() {
   const [isPending, startTransition] = useTransition();
@@ -72,7 +146,6 @@ export function ConversionForm() {
     });
     if (result.success && result.data) {
       setAiOptions(result.data);
-      // Apply AI settings to the form
       setValue("imageFormat", result.data.format);
       setValue("quality", [result.data.compression]);
     }
@@ -86,30 +159,42 @@ export function ConversionForm() {
   const onSubmit = (data: FormValues) => {
     setResults([]);
     startTransition(async () => {
-      const response = await convertImagesAction(data);
+      try {
+        const conversionPromises = data.files.map(async (fileInfo) => {
+          const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
+          
+          const convertedBlob = await performConversion(file, data.imageFormat, data.quality[0]);
+          
+          const originalFileName = file.name.split('.').slice(0, -1).join('.');
+          const newFileName = `${originalFileName}.${data.imageFormat.toLowerCase()}`;
+          
+          // Log the successful conversion
+          logConversionEventAction({
+            inputFormat: file.type,
+            outputFormat: data.imageFormat,
+            quality: data.quality[0],
+            fileSizeInput: file.size,
+            fileSizeOutput: convertedBlob.size,
+          });
 
-      if (response.success && response.data) {
-        setResults(response.data);
-        
-        // Log conversion events to Firestore
-        response.data.forEach((result) => {
-          const originalFile = data.files.find(f => f.name.startsWith(result.originalFileName));
-          if (originalFile) {
-            logConversionEventAction({
-              inputFormat: originalFile.type,
-              outputFormat: data.imageFormat,
-              quality: data.quality[0],
-              fileSizeInput: originalFile.size,
-              fileSizeOutput: result.size,
-            });
-          }
+          return {
+            fileName: newFileName,
+            originalFileName: file.name,
+            size: convertedBlob.size,
+            thumbnailUrl: URL.createObjectURL(convertedBlob),
+            downloadUrl: URL.createObjectURL(convertedBlob),
+          };
         });
 
-      } else {
+        const conversionResults = await Promise.all(conversionPromises);
+        setResults(conversionResults);
+
+      } catch (error: any) {
+        console.error("Conversion failed:", error);
         toast({
           variant: "destructive",
           title: "Conversion Failed",
-          description: response.error,
+          description: error.message || "An unexpected conversion error occurred.",
         });
       }
     });

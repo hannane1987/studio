@@ -9,23 +9,21 @@ export default function BlogPage() {
                     News, updates, and tips from the Renameit team.
                 </p>
             </section>
-            <section className="mx-auto max-w-[800px]">
-                <div className="space-y-8">
-                    <article className="border-b pb-4">
-                        <h2 className="text-2xl font-bold mb-2">The Importance of Client-Side Processing</h2>
-                        <p className="text-muted-foreground mb-2">October 26, 2023</p>
-                        <p>
-                            In this post, we dive deep into why processing files directly in the browser is a game-changer for privacy and performance. Learn about the technologies that make it possible.
-                        </p>
-                    </article>
-                    <article className="border-b pb-4">
-                        <h2 className="text-2xl font-bold mb-2">A Guide to Modern Image Formats: WebP and AVIF</h2>
-                        <p className="text-muted-foreground mb-2">October 15, 2023</p>
-                        <p>
-                            JPEG and PNG are great, but modern formats like WebP and AVIF offer superior compression and quality. Discover the pros and cons of each and when you should use them.
-                        </p>
-                    </article>
-                </div>
+            <section className="mx-auto max-w-[800px] prose dark:prose-invert">
+                <article className="border-b pb-4">
+                    <h2 className="text-2xl font-bold mb-2">The Importance of Client-Side Processing</h2>
+                    <p className="text-muted-foreground mb-2">October 26, 2023</p>
+                    <p>
+                        In this post, we dive deep into why processing files directly in the browser is a game-changer for privacy and performance. Learn about the technologies that make it possible.
+                    </p>
+                </article>
+                <article className="border-b pb-4">
+                    <h2 className="text-2xl font-bold mb-2">A Guide to Modern Image Formats: WebP and AVIF</h2>
+                    <p className="text-muted-foreground mb-2">October 15, 2023</p>
+                    <p>
+                        JPEG and PNG are great, but modern formats like WebP and AVIF offer superior compression and quality. Discover the pros and cons of each and when you should use them.
+                    </p>
+                </article>
             </section>
         </div>
     );

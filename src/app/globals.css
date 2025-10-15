@@ -4,25 +4,25 @@
 
 @layer base {
   :root {
-    --background: 0 0% 97.6%; /* Near-white */
+    --background: 220 20% 97%; /* Lighter, soft gray */
     --foreground: 222.2 84% 4.9%;
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 216 91% 76%; /* Soft Blue */
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 210 40% 96.1%;
+    --primary: 217 91% 60%; /* Brighter, more modern blue */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 13% 91%;
     --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 145 63% 82%; /* Light Green */
+    --muted: 220 9% 96%;
+    --muted-foreground: 220 9% 46%;
+    --accent: 220 13% 91%; /* Using secondary as accent */
     --accent-foreground: 222.2 47.4% 11.2%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 216 91% 76%; /* Soft Blue for ring */
+    --border: 220 13% 89%;
+    --input: 220 13% 89%;
+    --ring: 217 91% 60%;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
@@ -45,19 +45,19 @@
     --card-foreground: 210 40% 98%;
     --popover: 222.2 84% 4.9%;
     --popover-foreground: 210 40% 98%;
-    --primary: 216 91% 76%; /* Soft Blue */
+    --primary: 217 91% 60%;
     --primary-foreground: 222.2 47.4% 11.2%;
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
     --muted: 217.2 32.6% 17.5%;
     --muted-foreground: 215 20.2% 65.1%;
-    --accent: 145 63% 82%; /* Light Green */
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 216 91% 76%; /* Soft Blue for ring */
+    --ring: 217 91% 60%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
@@ -84,6 +84,6 @@
 }
 
 body {
-  background-image: radial-gradient(circle at top left, hsl(var(--primary) / 0.1), transparent 40%),
-    radial-gradient(circle at bottom right, hsl(var(--accent) / 0.1), transparent 40%);
+  background-image: radial-gradient(circle at top left, hsl(var(--primary) / 0.05), transparent 30%),
+    radial-gradient(circle at bottom right, hsl(var(--primary) / 0.05), transparent 30%);
 }

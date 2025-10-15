@@ -26,7 +26,7 @@ export async function getImageConversionOptions(
       - 'format' should be one of: jpeg, png, gif, webp, avif.
       - 'resize' should contain a width and/or a height in pixels.
 
-      IMPORTANT: Do not invent values. You should IGNORE any instructions related to compression, quality, or file size (e.g., "compress the image", "make it 50kb"). Your role is only to extract format and resize options.
+      IMPORTANT: Do not invent values. You should IGNORE any instructions related to compression, quality, or file size (e.g., "compress the image", "make it 50kb", "quality 80"). Your role is only to extract format and resize options. If the user mentions a target file size, extract it for the 'targetFileSize' field.
 
       Here are the user's instructions:
       "{{{additionalInstructions}}}"
@@ -49,3 +49,5 @@ export async function getImageConversionOptions(
   
   return imageConversionOptionsFlow(input);
 }
+
+    

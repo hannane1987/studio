@@ -101,7 +101,7 @@ async function performConversion(
             
             ctx.drawImage(img, 0, 0, newWidth, newHeight);
 
-            const qualityArgument = quality / 100;
+            const qualityArgument = outputFormat === 'png' ? undefined : quality / 100;
 
             canvas.toBlob(
               (resizedBlob) => {
@@ -158,7 +158,7 @@ async function performConversion(
             ctx.drawImage(img, 0, 0, newWidth, newHeight);
             
             const mimeType = `image/${outputFormat}`;
-            const qualityArgument = quality / 100;
+            const qualityArgument = outputFormat === 'png' ? undefined : quality / 100;
   
             canvas.toBlob(
               (blob) => {
@@ -191,7 +191,7 @@ export function ConversionForm() {
     resolver: zodResolver(formSchema),
     defaultValues: {
       files: [],
-      imageFormat: "png",
+      imageFormat: "jpeg",
       quality: [80],
       additionalInstructions: "",
     },
@@ -235,7 +235,8 @@ export function ConversionForm() {
     try {
         const fileInfo = watchedFiles[0];
         const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
-        const estimatedBlob = await performConversion(file, watchedFormat, debouncedQuality[0]);
+        const quality = watchedFormat === 'png' ? 100 : debouncedQuality[0];
+        const estimatedBlob = await performConversion(file, watchedFormat, quality);
         setEstimatedSize(estimatedBlob.size);
     } catch (error) {
         console.error("Could not estimate file size:", error);
@@ -254,7 +255,7 @@ export function ConversionForm() {
     setEstimatedSize(null);
     reset({
       files: [],
-      imageFormat: "png",
+      imageFormat: "jpeg",
       quality: [80],
       additionalInstructions: "",
     });
@@ -268,9 +269,9 @@ export function ConversionForm() {
           const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
           
           const outputFormat = aiOptions?.format || data.imageFormat;
-          const quality = data.quality;
+          const quality = data.quality[0];
           
-          const convertedBlob = await performConversion(file, outputFormat, quality[0], aiOptions?.resize);
+          const convertedBlob = await performConversion(file, outputFormat, quality, aiOptions?.resize);
           
           const originalFileName = file.name.split('.').slice(0, -1).join('.');
           const newFileName = `${originalFileName}.${outputFormat.toLowerCase()}`;
@@ -278,7 +279,7 @@ export function ConversionForm() {
           logConversionEventAction({
             inputFormat: file.type,
             outputFormat: outputFormat,
-            quality: quality[0],
+            quality: quality,
             fileSizeInput: file.size,
             fileSizeOutput: convertedBlob.size,
           });
@@ -351,32 +352,36 @@ export function ConversionForm() {
                     )}
                   />
                 </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                     <Label htmlFor="quality">Quality</Label>
-                     <span className="text-sm font-medium text-muted-foreground">{watchedQuality[0]}%</span>
+                {watchedFormat !== 'png' && (
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center">
+                       <Label htmlFor="quality">Quality</Label>
+                       <span className="text-sm font-medium text-muted-foreground">{watchedQuality[0]}%</span>
+                    </div>
+                    <Controller
+                      name="quality"
+                      control={control}
+                      render={({ field }) => (
+                         <Slider
+                            id="quality"
+                            min={0}
+                            max={100}
+                            step={1}
+                            value={field.value}
+                            onValueChange={field.onChange}
+                          />
+                      )}
+                    />
                   </div>
-                  <Controller
-                    name="quality"
-                    control={control}
-                    render={({ field }) => (
-                       <Slider
-                          id="quality"
-                          min={0}
-                          max={100}
-                          step={1}
-                          value={field.value}
-                          onValueChange={field.onChange}
-                        />
-                    )}
-                  />
-                  {watchedFiles.length > 0 && estimatedSize !== null && (
-                     <p className="text-xs text-muted-foreground text-center">
-                        Estimated size: <span className="font-medium text-foreground">{formatBytes(estimatedSize)}</span>
-                     </p>
-                  )}
-                </div>
+                )}
             </div>
+
+            {watchedFiles.length > 0 && estimatedSize !== null && (
+               <p className="text-xs text-muted-foreground text-center">
+                  Estimated size: <span className="font-medium text-foreground">{formatBytes(estimatedSize)}</span>
+               </p>
+            )}
+
              <div className="space-y-2">
               <Label htmlFor="additionalInstructions">
                 <div className="flex items-center gap-2">
@@ -418,11 +423,11 @@ export function ConversionForm() {
                       )}
                       <p className="font-medium text-foreground">AI Settings Applied:</p>
                       <ul className="list-disc list-inside text-muted-foreground space-y-1">
-                        {aiOptions.format && <li>Format: <span className="font-semibold text-foreground">{aiOptions.format}</span></li>}
+                        {aiOptions.format && <li>Format: <span className="font-semibold text-foreground">{aiOptions.format.toUpperCase()}</span></li>}
                         {aiOptions.resize && (
                           <li>Resize: <span className="font-semibold text-foreground">{aiOptions.resize.width || 'auto'}px &times; {aiOptions.resize.height || 'auto'}px</span></li>
                         )}
-                         {!aiOptions.format && !aiOptions.resize && (
+                         {!aiOptions.format && !aiOptions.resize && !aiOptions.targetFileSize && (
                           <li>No format or resize settings were detected. Using manual settings.</li>
                         )}
                       </ul>

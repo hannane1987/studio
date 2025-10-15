@@ -11,7 +11,7 @@ export default function AboutPage() {
         </section>
         <section className="mx-auto max-w-[800px] prose prose-lg dark:prose-invert">
             <p>
-                Renameit was born from a simple idea: image conversion should be easy, fast, and private. 
+                RenameIT was born from a simple idea: image conversion should be easy, fast, and private. 
                 In a world where data privacy is more important than ever, we wanted to create a tool that performs all its magic directly in your browser.
             </p>
             <p>

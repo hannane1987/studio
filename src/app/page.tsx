@@ -25,7 +25,7 @@ export default function Home() {
         </div>
 
         <h1 className="text-4xl md:text-6xl font-extrabold tracking-tighter text-foreground font-headline">
-          Renameit
+          RenameIT
         </h1>
         <p className="max-w-2xl text-lg md:text-xl text-muted-foreground leading-tight font-sans">
           <ShieldCheck className="inline-block h-7 w-7 text-green-500 mr-2 animate-pulse-subtle" />

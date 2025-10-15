@@ -6,7 +6,7 @@ export default function BlogPage() {
                     Our Blog
                 </h1>
                 <p className="max-w-[750px] text-center text-lg text-muted-foreground sm:text-xl">
-                    News, updates, and tips from the Renameit team.
+                    News, updates, and tips from the RenameIT team.
                 </p>
             </section>
             <section className="mx-auto max-w-[800px] prose dark:prose-invert">

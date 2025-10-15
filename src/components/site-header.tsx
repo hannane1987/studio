@@ -29,7 +29,7 @@ export function SiteHeader() {
           </Link>
           {navItems.map(item => (
             <Link
-              key={item.href}
+              key={item.label}
               href={item.href}
               className={cn(
                 'hidden sm:block transition-colors hover:text-foreground/80',

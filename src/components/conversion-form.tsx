@@ -27,7 +27,6 @@ import {
   generateOptionsFromNaturalLanguage,
   logConversionEventAction
 } from "@/lib/actions";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Card, CardContent } from "./ui/card";
 import { Label } from "./ui/label";
 import { Slider } from "./ui/slider";
@@ -329,117 +328,110 @@ export function ConversionForm() {
             )}
           />
           
-          <Accordion type="single" collapsible className="w-full">
-            <AccordionItem value="item-1">
-              <AccordionTrigger className="text-sm font-medium hover:no-underline">
-                <div className="flex items-center gap-2">
-                  <Wand2 className="h-4 w-4" />
-                  <span>Advanced Options</span>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="pt-4 space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-                    <div className="space-y-2">
-                      <Label htmlFor="imageFormat">Output Format</Label>
-                      <Controller
-                        name="imageFormat"
-                        control={control}
-                        render={({ field }) => (
-                           <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
-                              <SelectTrigger id="imageFormat">
-                                <SelectValue placeholder="Select format" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="jpeg">JPEG</SelectItem>
-                                <SelectItem value="png">PNG</SelectItem>
-                                <SelectItem value="gif">GIF</SelectItem>
-                                <SelectItem value="webp">WebP</SelectItem>
-                                <SelectItem value="avif">AVIF</SelectItem>
-                              </SelectContent>
-                            </Select>
-                        )}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex justify-between items-center">
-                         <Label htmlFor="quality">Quality</Label>
-                         <span className="text-sm font-medium text-muted-foreground">{watchedQuality[0]}%</span>
-                      </div>
-                      <Controller
-                        name="quality"
-                        control={control}
-                        render={({ field }) => (
-                           <Slider
-                              id="quality"
-                              min={0}
-                              max={100}
-                              step={1}
-                              value={field.value}
-                              onValueChange={field.onChange}
-                            />
-                        )}
-                      />
-                      {watchedFiles.length > 0 && estimatedSize !== null && (
-                         <p className="text-xs text-muted-foreground text-center">
-                            Estimated size: <span className="font-medium text-foreground">{formatBytes(estimatedSize)}</span>
-                         </p>
-                      )}
-                    </div>
-                </div>
-                 <div className="space-y-2">
-                  <Label htmlFor="additionalInstructions">
-                    Or, tell the AI what you want (Format & Resize only)
-                  </Label>
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                <div className="space-y-2">
+                  <Label htmlFor="imageFormat">Output Format</Label>
                   <Controller
-                    name="additionalInstructions"
+                    name="imageFormat"
                     control={control}
                     render={({ field }) => (
-                      <Textarea
-                        id="additionalInstructions"
-                        placeholder="e.g., make it a webp and resize to 500px wide"
-                        {...field}
-                      />
+                       <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
+                          <SelectTrigger id="imageFormat">
+                            <SelectValue placeholder="Select format" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="jpeg">JPEG</SelectItem>
+                            <SelectItem value="png">PNG</SelectItem>
+                            <SelectItem value="gif">GIF</SelectItem>
+                            <SelectItem value="webp">WebP</SelectItem>
+                            <SelectItem value="avif">AVIF</SelectItem>
+                          </SelectContent>
+                        </Select>
                     )}
                   />
                 </div>
-                 
-                {(isGeneratingOptions || aiOptions) && (
-                  <Card className="bg-muted/50 border-dashed">
-                    <CardContent className="p-4 text-sm">
-                      {isGeneratingOptions ? (
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>AI is analyzing your instructions...</span>
-                        </div>
-                      ) : aiOptions ? (
-                        <div className="space-y-1">
-                           {aiOptions.targetFileSize && (
-                            <Alert variant="default" className="mb-4 bg-background">
-                              <AlertCircle className="h-4 w-4" />
-                              <AlertTitle>Target File Size Not Supported</AlertTitle>
-                              <AlertDescription>
-                                The app does not yet support converting to a specific file size like "{aiOptions.targetFileSize}". Please use the Quality slider to adjust file size.
-                              </AlertDescription>
-                            </Alert>
-                          )}
-                          <p className="font-medium text-foreground">AI Settings Applied:</p>
-                          <ul className="list-disc list-inside text-muted-foreground space-y-1">
-                            {aiOptions.format && <li>Format: <span className="font-semibold text-foreground">{aiOptions.format}</span></li>}
-                            {aiOptions.resize && (
-                              <li>Resize: <span className="font-semibold text-foreground">{aiOptions.resize.width || 'auto'}px &times; {aiOptions.resize.height || 'auto'}px</span></li>
-                            )}
-                             {!aiOptions.format && !aiOptions.resize && (
-                              <li>No format or resize settings were detected. Using manual settings.</li>
-                            )}
-                          </ul>
-                        </div>
-                      ) : null}
-                    </CardContent>
-                  </Card>
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center">
+                     <Label htmlFor="quality">Quality</Label>
+                     <span className="text-sm font-medium text-muted-foreground">{watchedQuality[0]}%</span>
+                  </div>
+                  <Controller
+                    name="quality"
+                    control={control}
+                    render={({ field }) => (
+                       <Slider
+                          id="quality"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        />
+                    )}
+                  />
+                  {watchedFiles.length > 0 && estimatedSize !== null && (
+                     <p className="text-xs text-muted-foreground text-center">
+                        Estimated size: <span className="font-medium text-foreground">{formatBytes(estimatedSize)}</span>
+                     </p>
+                  )}
+                </div>
+            </div>
+             <div className="space-y-2">
+              <Label htmlFor="additionalInstructions">
+                <div className="flex items-center gap-2">
+                  <Wand2 className="h-4 w-4" />
+                  <span>Or, tell the AI what you want (Format & Resize only)</span>
+                </div>
+              </Label>
+              <Controller
+                name="additionalInstructions"
+                control={control}
+                render={({ field }) => (
+                  <Textarea
+                    id="additionalInstructions"
+                    placeholder="e.g., make it a webp and resize to 500px wide"
+                    {...field}
+                  />
                 )}
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
+              />
+            </div>
+             
+            {(isGeneratingOptions || aiOptions) && (
+              <Card className="bg-muted/50 border-dashed">
+                <CardContent className="p-4 text-sm">
+                  {isGeneratingOptions ? (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>AI is analyzing your instructions...</span>
+                    </div>
+                  ) : aiOptions ? (
+                    <div className="space-y-1">
+                       {aiOptions.targetFileSize && (
+                        <Alert variant="default" className="mb-4 bg-background">
+                          <AlertCircle className="h-4 w-4" />
+                          <AlertTitle>Target File Size Not Supported</AlertTitle>
+                          <AlertDescription>
+                            The app does not yet support converting to a specific file size like "{aiOptions.targetFileSize}". Please use the Quality slider to adjust file size.
+                          </AlertDescription>
+                        </Alert>
+                      )}
+                      <p className="font-medium text-foreground">AI Settings Applied:</p>
+                      <ul className="list-disc list-inside text-muted-foreground space-y-1">
+                        {aiOptions.format && <li>Format: <span className="font-semibold text-foreground">{aiOptions.format}</span></li>}
+                        {aiOptions.resize && (
+                          <li>Resize: <span className="font-semibold text-foreground">{aiOptions.resize.width || 'auto'}px &times; {aiOptions.resize.height || 'auto'}px</span></li>
+                        )}
+                         {!aiOptions.format && !aiOptions.resize && (
+                          <li>No format or resize settings were detected. Using manual settings.</li>
+                        )}
+                      </ul>
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
+            )}
+          </div>
 
           <Button
             type="submit"

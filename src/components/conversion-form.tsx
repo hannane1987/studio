@@ -362,6 +362,9 @@ export function ConversionForm() {
                       />
                     )}
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Note: The AI can set quality (0-100), but not a target file size (e.g., 15kb).
+                  </p>
                 </div>
                  
                 {(isGeneratingOptions || aiOptions) && (
@@ -424,3 +427,5 @@ export function ConversionForm() {
     </div>
   );
 }
+
+    

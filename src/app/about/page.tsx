@@ -88,7 +88,7 @@ export default function AboutPage() {
                         <a href="#" className="text-primary hover:underline">GitHub</a> ·
                         <a href="#" className="text-primary hover:underline">Twitter</a> ·
                         <a href="https://www.linkedin.com/in/elmehdi-hannane-bb9a5541/?locale=en_US" className="text-primary hover:underline">LinkedIn</a> ·
-                        <a href="#" className="text-primary hover:underline">Buy me a coffee ☕</a>
+                        <a href="https://buymeacoffee.com/midoy" className="text-primary hover:underline">Buy me a coffee ☕</a>
                     </div>
                 </div>
 

@@ -8,8 +8,7 @@ import {
 import { initializeFirebase, addDocumentNonBlocking } from "@/firebase";
 import { collection, serverTimestamp } from "firebase/firestore";
 import { headers } from 'next/headers';
-import type { ConversionResult } from "@/lib/types";
-import { conversionFormSchema, conversionEventSchema } from "@/lib/types";
+import { conversionEventSchema } from "@/lib/types";
 
 
 async function getUserId() {
@@ -36,6 +35,7 @@ export async function generateOptionsFromNaturalLanguage(
     const result = await getImageConversionOptions(data);
     return { success: true, data: result };
   } catch (error) {
+    console.error("AI option generation failed:", error);
     return { success: false, error: "Failed to generate options from AI." };
   }
 }

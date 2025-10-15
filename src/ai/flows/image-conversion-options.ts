@@ -1,28 +1,50 @@
 
 'use server';
 
-import type { ImageConversionOptionsInput, ImageConversionOptionsOutput } from "@/lib/types";
+import {ai} from '@/ai/genkit';
+import {z} from 'zod';
+import {
+  ImageConversionOptionsInputSchema,
+  ImageConversionOptionsOutputSchema,
+  type ImageConversionOptionsInput,
+  type ImageConversionOptionsOutput,
+} from '@/lib/types';
 
-// This is a simplified, non-AI function that will be replaced by a more robust implementation.
-// For now, it provides a basic structure and can be extended with more complex logic.
-export async function getImageConversionOptions(input: ImageConversionOptionsInput): Promise<ImageConversionOptionsOutput> {
-  const { additionalInstructions } = input;
+export async function getImageConversionOptions(
+  input: ImageConversionOptionsInput
+): Promise<ImageConversionOptionsOutput> {
+  // Define the prompt for the AI model
+  const prompt = ai.definePrompt(
+    {
+      name: 'imageConversionOptionsPrompt',
+      input: {schema: ImageConversionOptionsInputSchema},
+      output: {schema: ImageConversionOptionsOutputSchema},
+      prompt: `You are an expert at interpreting image conversion instructions.
+      A user will provide instructions in natural language.
+      Your task is to extract the desired output format, compression/quality level, and resize dimensions.
+      
+      - 'format' should be one of: jpeg, png, gif, webp, avif.
+      - 'compression' should be a number between 0 and 100.
+      - 'resize' should contain a width and/or a height in pixels.
+
+      Here are the user's instructions:
+      "{{{additionalInstructions}}}"
+      `,
+    },
+  );
+
+  // Define the flow that uses the prompt
+  const imageConversionOptionsFlow = ai.defineFlow(
+    {
+      name: 'imageConversionOptionsFlow',
+      inputSchema: ImageConversionOptionsInputSchema,
+      outputSchema: ImageConversionOptionsOutputSchema,
+    },
+    async (flowInput) => {
+      const {output} = await prompt(flowInput);
+      return output!;
+    }
+  );
   
-  // This is a placeholder for a more sophisticated natural language processing implementation.
-  // It demonstrates how to extract parameters from a simple string.
-  const formatMatch = additionalInstructions.match(/format:\s*(\w+)/);
-  const compressionMatch = additionalInstructions.match(/compression:\s*(\d+)/);
-  const resizeMatch = additionalInstructions.match(/resize:\s*(\d+)\s*x\s*(\d+)/);
-  
-  const format = formatMatch ? formatMatch[1] : undefined;
-  const compression = compressionMatch ? parseInt(compressionMatch[1], 10) : undefined;
-  const resize = resizeMatch ? { width: parseInt(resizeMatch[1], 10), height: parseInt(resizeMatch[2], 10) } : undefined;
-  
-  return {
-    format,
-    compression,
-    resize,
-  };
+  return imageConversionOptionsFlow(input);
 }
-
-    

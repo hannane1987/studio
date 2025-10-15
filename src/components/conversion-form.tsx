@@ -354,7 +354,7 @@ export function ConversionForm() {
                     render={({ field }) => (
                       <Textarea
                         id="additionalInstructions"
-                        placeholder="e.g., format: webp, compression: 75"
+                        placeholder="e.g., make it a webp and resize to 500px wide"
                         {...field}
                       />
                     )}
@@ -376,7 +376,7 @@ export function ConversionForm() {
                             {aiOptions.format && <li>Format: <span className="font-semibold text-foreground">{aiOptions.format}</span></li>}
                             {aiOptions.compression && <li>Compression: <span className="font-semibold text-foreground">{aiOptions.compression}%</span></li>}
                             {aiOptions.resize && (
-                              <li>Resize: <span className="font-semibold text-foreground">{aiOptions.resize.width}px &times; {aiOptions.resize.height}px</span></li>
+                              <li>Resize: <span className="font-semibold text-foreground">{aiOptions.resize.width || 'auto'}px &times; {aiOptions.resize.height || 'auto'}px</span></li>
                             )}
                           </ul>
                         </div>

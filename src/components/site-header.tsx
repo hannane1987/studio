@@ -16,7 +16,7 @@ export function SiteHeader() {
           <Link href="/" className="mr-6 flex items-center space-x-2">
             <ImageIcon className="h-6 w-6" />
             <span className="font-bold sm:inline-block">
-              Image Converter
+              Renameit
             </span>
           </Link>
           <Link

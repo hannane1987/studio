@@ -102,7 +102,7 @@ async function performConversion(
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(img, 0, 0, newWidth, newHeight);
 
-            const qualityArgument = ['png', 'gif'].includes(outputFormat) ? undefined : quality / 100;
+            const qualityArgument = ['png'].includes(outputFormat) ? undefined : quality / 100;
 
             canvas.toBlob(
               (resizedBlob) => {
@@ -157,7 +157,7 @@ async function performConversion(
             ctx.drawImage(img, 0, 0, newWidth, newHeight);
             
             const mimeType = `image/${outputFormat}`;
-            const qualityArgument = ['png', 'gif'].includes(outputFormat) ? undefined : quality / 100;
+            const qualityArgument = ['png'].includes(outputFormat) ? undefined : quality / 100;
   
             canvas.toBlob(
               (blob) => {

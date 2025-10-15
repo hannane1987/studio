@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -10,6 +11,7 @@ export function SiteHeader() {
   const pathname = usePathname();
 
   const navItems = [
+    { href: '/', label: 'Home' },
     { href: '/learn', label: 'Learn' },
     { href: '/prompts', label: 'Prompts' },
     { href: '/about', label: 'About' },

@@ -149,6 +149,11 @@ async function performConversion(
 
             const ctx = canvas.getContext('2d');
             if (!ctx) return reject(new Error('Could not get canvas context'));
+            
+            // This preserves transparency for PNGs
+            if (outputFormat === 'png') {
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
 
             ctx.drawImage(img, 0, 0, newWidth, newHeight);
             
@@ -230,6 +235,8 @@ export function ConversionForm() {
     try {
         const fileInfo = watchedFiles[0];
         const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
+        // For PNG, quality is not applicable, so we use a default of 100 for the estimation logic
+        // For other formats, we use the debounced quality from the slider
         const quality = watchedFormat === 'png' ? 100 : debouncedQuality[0];
         const estimatedBlob = await performConversion(file, watchedFormat, quality);
         setEstimatedSize(estimatedBlob.size);
@@ -264,7 +271,8 @@ export function ConversionForm() {
           const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
           
           const outputFormat = aiOptions?.format || data.imageFormat;
-          const quality = data.quality[0];
+          // For PNG, quality is not applicable, so we pass 100.
+          const quality = outputFormat === 'png' ? 100 : data.quality[0];
           
           const convertedBlob = await performConversion(file, outputFormat, quality, aiOptions?.resize);
           
@@ -351,7 +359,14 @@ export function ConversionForm() {
                   <div className="space-y-2">
                     <div className="flex justify-between items-center">
                        <Label htmlFor="quality">Quality</Label>
-                       <span className="text-sm font-medium text-muted-foreground">{watchedQuality[0]}%</span>
+                       <div className="text-sm">
+                        <span className="font-medium text-muted-foreground">{watchedQuality[0]}%</span>
+                        {watchedFiles.length > 0 && estimatedSize !== null && (
+                          <span className="text-xs text-muted-foreground ml-2">
+                            ~{formatBytes(estimatedSize)}
+                          </span>
+                        )}
+                       </div>
                     </div>
                     <Controller
                       name="quality"
@@ -371,10 +386,10 @@ export function ConversionForm() {
                 )}
             </div>
 
-            {watchedFiles.length > 0 && estimatedSize !== null && (
-               <p className="text-xs text-muted-foreground text-center">
+            {watchedFiles.length > 0 && estimatedSize !== null && watchedFormat === 'png' && (
+               <div className="text-sm text-muted-foreground text-center">
                   Estimated size: <span className="font-medium text-foreground">{formatBytes(estimatedSize)}</span>
-               </p>
+               </div>
             )}
 
              <div className="space-y-2">

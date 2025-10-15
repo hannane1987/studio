@@ -268,7 +268,7 @@ export function ConversionForm() {
               </div>
                <div className="space-y-2">
                 <Label htmlFor="additionalInstructions">
-                  Instructions (e.g., "compress to 50kb", "resize to 512x512")
+                  Instructions (e.g., "format: webp", "resize: 512x512")
                 </Label>
                 <Controller
                   name="additionalInstructions"
@@ -276,7 +276,7 @@ export function ConversionForm() {
                   render={({ field }) => (
                     <Textarea
                       id="additionalInstructions"
-                      placeholder="Tell our AI what you want to do..."
+                      placeholder="e.g., compression: 50"
                       {...field}
                     />
                   )}

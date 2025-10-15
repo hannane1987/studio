@@ -3,11 +3,11 @@
 
 import Image from "next/image";
 import { Download, FileImage, Archive } from "lucide-react";
-import { type ConversionResult } from "@/lib/actions";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "./ui/card";
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
+import type { ConversionResult } from "@/lib/types";
 
 interface ConversionResultsProps {
   results: ConversionResult[];

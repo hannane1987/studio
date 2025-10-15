@@ -1,0 +1,50 @@
+
+import { z } from "zod";
+
+export const ImageConversionOptionsInputSchema = z.object({
+  additionalInstructions: z.string().describe('The desired conversion options expressed in natural language.'),
+});
+export type ImageConversionOptionsInput = z.infer<typeof ImageConversionOptionsInputSchema>;
+
+export const ImageConversionOptionsOutputSchema = z.object({
+  format: z.string().describe('The determined image format.'),
+  compression: z.number().describe('The determined compression level (0-100).'),
+  resize: z.object({
+    width: z.number().optional().describe('The determined width for resizing.'),
+    height: z.number().optional().describe('The determined height for resizing.'),
+  }).optional().describe('The determined resizing options.'),
+});
+export type ImageConversionOptionsOutput = z.infer<typeof ImageConversionOptionsOutputSchema>;
+
+
+export type ConversionResult = {
+  fileName: string;
+  originalFileName: string;
+  size: number;
+  thumbnailUrl: string;
+  downloadUrl: string;
+};
+
+export const conversionFormSchema = z.object({
+  files: z
+    .array(
+      z.object({
+        name: z.string(),
+        size: z.number(),
+        type: z.string(),
+        dataUrl: z.string(),
+      })
+    )
+    .nonempty({ message: "Please upload at least one image." }),
+  imageFormat: z.string().default("png"),
+  quality: z.array(z.number()).default([80]),
+  additionalInstructions: z.string().optional(),
+});
+
+export const conversionEventSchema = z.object({
+  inputFormat: z.string(),
+  outputFormat: z.string(),
+  quality: z.number(),
+  fileSizeInput: z.number(),
+  fileSizeOutput: z.number(),
+});

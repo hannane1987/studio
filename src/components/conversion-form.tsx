@@ -26,30 +26,14 @@ import { useDebounce } from "@/hooks/use-debounce";
 import {
   convertImagesAction,
   generateOptionsFromNaturalLanguage,
-  logConversionEventAction,
-  type ConversionResult,
+  logConversionEventAction
 } from "@/lib/actions";
-import type { ImageConversionOptionsOutput } from "@/ai/flows/image-conversion-options";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Card, CardContent } from "./ui/card";
 import { Label } from "./ui/label";
 import { Slider } from "./ui/slider";
-
-const formSchema = z.object({
-  files: z
-    .array(
-      z.object({
-        name: z.string(),
-        size: z.number(),
-        type: z.string(),
-        dataUrl: z.string(),
-      })
-    )
-    .nonempty({ message: "Please upload at least one image." }),
-  imageFormat: z.string().default("png"),
-  quality: z.array(z.number()).default([80]),
-  additionalInstructions: z.string().optional(),
-});
+import type { ImageConversionOptionsOutput, ConversionResult } from "@/lib/types";
+import { conversionFormSchema as formSchema } from "@/lib/types";
 
 type FormValues = z.infer<typeof formSchema>;
 
@@ -102,11 +86,7 @@ export function ConversionForm() {
   const onSubmit = (data: FormValues) => {
     setResults([]);
     startTransition(async () => {
-      const submissionData = {
-        ...data,
-        quality: data.quality[0],
-      };
-      const response = await convertImagesAction(submissionData);
+      const response = await convertImagesAction(data);
 
       if (response.success && response.data) {
         setResults(response.data);

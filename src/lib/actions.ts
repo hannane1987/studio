@@ -8,55 +8,8 @@ import {
 import { initializeFirebase, addDocumentNonBlocking } from "@/firebase";
 import { collection, serverTimestamp } from "firebase/firestore";
 import { headers } from 'next/headers';
+import type { ConversionResult, conversionFormSchema, conversionEventSchema } from "@/lib/types";
 
-
-export const ImageConversionOptionsInputSchema = z.object({
-  additionalInstructions: z.string().describe('The desired conversion options expressed in natural language.'),
-});
-export type ImageConversionOptionsInput = z.infer<typeof ImageConversionOptionsInputSchema>;
-
-export const ImageConversionOptionsOutputSchema = z.object({
-  format: z.string().describe('The determined image format.'),
-  compression: z.number().describe('The determined compression level (0-100).'),
-  resize: z.object({
-    width: z.number().optional().describe('The determined width for resizing.'),
-    height: z.number().optional().describe('The determined height for resizing.'),
-  }).optional().describe('The determined resizing options.'),
-});
-export type ImageConversionOptionsOutput = z.infer<typeof ImageConversionOptionsOutputSchema>;
-
-
-export type ConversionResult = {
-  fileName: string;
-  originalFileName: string;
-  size: number;
-  thumbnailUrl: string;
-  downloadUrl: string;
-};
-
-const conversionFormSchema = z.object({
-  files: z
-    .array(
-      z.object({
-        name: z.string(),
-        size: z.number(),
-        type: z.string(),
-        dataUrl: z.string(),
-      })
-    )
-    .nonempty("Please upload at least one image."),
-  imageFormat: z.string(),
-  quality: z.number().min(0).max(100),
-  additionalInstructions: z.string().optional(),
-});
-
-const conversionEventSchema = z.object({
-  inputFormat: z.string(),
-  outputFormat: z.string(),
-  quality: z.number(),
-  fileSizeInput: z.number(),
-  fileSizeOutput: z.number(),
-});
 
 async function getUserId() {
   const _headers = headers();
@@ -76,7 +29,7 @@ async function getUserId() {
 }
 
 export async function generateOptionsFromNaturalLanguage(
-  data: z.infer<typeof ImageConversionOptionsInputSchema>
+  data: { additionalInstructions: string }
 ) {
   try {
     const result = await getImageConversionOptions(data);
@@ -101,7 +54,7 @@ export async function convertImagesAction(
   const results: ConversionResult[] = validation.data.files.map((file) => ({
     fileName: `${file.name.split('.').slice(0, -1).join('.')}.${(data.imageFormat || 'jpeg').toLowerCase()}`,
     originalFileName: file.name,
-    size: file.size * (data.quality / 100) * (0.8 + Math.random() * 0.1), // Simulate size change based on quality
+    size: file.size * (data.quality[0] / 100) * (0.8 + Math.random() * 0.1), // Simulate size change based on quality
     thumbnailUrl: file.dataUrl, // Use original data URL for preview
     downloadUrl: file.dataUrl, // In a real app, this would be a URL to the converted file blob
   }));

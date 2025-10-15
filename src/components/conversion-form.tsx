@@ -349,7 +349,7 @@ export function ConversionForm() {
                 </div>
                  <div className="space-y-2">
                   <Label htmlFor="additionalInstructions">
-                    Instructions
+                    Or, tell the AI what you want
                   </Label>
                   <Controller
                     name="additionalInstructions"
@@ -427,5 +427,3 @@ export function ConversionForm() {
     </div>
   );
 }
-
-    

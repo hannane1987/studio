@@ -2,15 +2,17 @@
 "use client";
 
 import Image from "next/image";
-import { Download, FileImage, Archive } from "lucide-react";
+import { Download, Archive, RefreshCw } from "lucide-react";
 import { Button } from "./ui/button";
-import { Card, CardContent, CardFooter, CardHeader } from "./ui/card";
+import { Card, CardContent } from "./ui/card";
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import type { ConversionResult } from "@/lib/types";
+import { Badge } from "./ui/badge";
 
 interface ConversionResultsProps {
   results: ConversionResult[];
+  onReset: () => void;
 }
 
 function formatBytes(bytes: number, decimals = 2) {
@@ -28,7 +30,7 @@ async function downloadAsZip(results: ConversionResult[]) {
   // Await all blobs to be fetched and added to the zip
   await Promise.all(results.map(async (result) => {
     try {
-      const response = await fetch(result.downloadUrl);
+      const response = await fetch(result.convertedUrl);
       if (!response.ok) {
         throw new Error(`Failed to fetch ${result.fileName}`);
       }
@@ -45,7 +47,7 @@ async function downloadAsZip(results: ConversionResult[]) {
   });
 }
 
-export function ConversionResults({ results }: ConversionResultsProps) {
+export function ConversionResults({ results, onReset }: ConversionResultsProps) {
   
   const handleDownloadAll = () => {
     downloadAsZip(results);
@@ -53,40 +55,61 @@ export function ConversionResults({ results }: ConversionResultsProps) {
 
   return (
     <div className="space-y-6">
-      {results.length > 1 && (
-          <div className="flex justify-center">
-              <Button onClick={handleDownloadAll} variant="secondary">
-                  <Archive className="mr-2 h-4 w-4" />
-                  Download all as ZIP
+        <div className="flex justify-center gap-4">
+            {results.length > 1 && (
+                <Button onClick={handleDownloadAll} variant="secondary">
+                    <Archive className="mr-2 h-4 w-4" />
+                    Download all as ZIP
+                </Button>
+            )}
+             <Button onClick={onReset}>
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  Convert More
               </Button>
-          </div>
-      )}
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+        </div>
+      <div className="grid gap-6 grid-cols-1">
         {results.map((result, index) => (
           <Card key={index} className="overflow-hidden">
-            <CardHeader className="p-0">
-              <div className="aspect-video bg-muted flex items-center justify-center">
-                  <Image
-                      src={result.thumbnailUrl}
-                      alt={`Preview of ${result.fileName}`}
-                      width={400}
-                      height={225}
-                      className="object-cover w-full h-full"
-                    />
+            <CardContent className="p-4 grid grid-cols-2 gap-4 items-center">
+              {/* Original Image */}
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-center text-muted-foreground">Original</p>
+                <div className="aspect-video bg-muted rounded-md flex items-center justify-center overflow-hidden border">
+                    <Image
+                        src={result.originalUrl}
+                        alt={`Preview of original image`}
+                        width={400}
+                        height={225}
+                        className="object-contain w-full h-full"
+                      />
+                </div>
+                 <p className="text-xs text-muted-foreground text-center">{formatBytes(result.originalSize)}</p>
               </div>
-            </CardHeader>
-            <CardContent className="p-4">
-              <p className="font-medium text-sm truncate" title={result.fileName}>{result.fileName}</p>
-              <p className="text-xs text-muted-foreground">{formatBytes(result.size)}</p>
+
+              {/* Converted Image */}
+              <div className="space-y-2">
+                 <p className="text-sm font-medium text-center text-muted-foreground">Converted</p>
+                <div className="relative aspect-video bg-muted rounded-md flex items-center justify-center overflow-hidden border">
+                    <Image
+                        src={result.convertedUrl}
+                        alt={`Preview of ${result.fileName}`}
+                        width={400}
+                        height={225}
+                        className="object-contain w-full h-full"
+                      />
+                    <Badge variant="default" className="absolute top-2 right-2">{result.outputFormat}</Badge>
+                </div>
+                 <div className="flex justify-between items-center text-xs text-muted-foreground px-1">
+                   <span>{formatBytes(result.convertedSize)}</span>
+                   <Button asChild size="sm" variant="ghost" className="h-auto px-2 py-1">
+                      <a href={result.convertedUrl} download={result.fileName}>
+                        <Download className="mr-1.5 h-3 w-3" />
+                        Download
+                      </a>
+                    </Button>
+                 </div>
+              </div>
             </CardContent>
-            <CardFooter className="p-4 pt-0">
-              <Button asChild size="sm" className="w-full">
-                <a href={result.downloadUrl} download={result.fileName}>
-                  <Download className="mr-2 h-4 w-4" />
-                  Download
-                </a>
-              </Button>
-            </CardFooter>
           </Card>
         ))}
       </div>

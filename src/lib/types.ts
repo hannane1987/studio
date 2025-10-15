@@ -7,8 +7,8 @@ export const ImageConversionOptionsInputSchema = z.object({
 export type ImageConversionOptionsInput = z.infer<typeof ImageConversionOptionsInputSchema>;
 
 export const ImageConversionOptionsOutputSchema = z.object({
-  format: z.string().describe('The determined image format.'),
-  compression: z.number().describe('The determined compression level (0-100).'),
+  format: z.string().optional().describe('The determined image format.'),
+  compression: z.number().optional().describe('The determined compression level (0-100).'),
   resize: z.object({
     width: z.number().optional().describe('The determined width for resizing.'),
     height: z.number().optional().describe('The determined height for resizing.'),
@@ -19,10 +19,11 @@ export type ImageConversionOptionsOutput = z.infer<typeof ImageConversionOptions
 
 export type ConversionResult = {
   fileName: string;
-  originalFileName: string;
-  size: number;
-  thumbnailUrl: string;
-  downloadUrl: string;
+  originalSize: number;
+  originalUrl: string;
+  convertedSize: number;
+  convertedUrl: string;
+  outputFormat: string;
 };
 
 export const conversionFormSchema = z.object({

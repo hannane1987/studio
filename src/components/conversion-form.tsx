@@ -149,11 +149,6 @@ async function performConversion(
 
             const ctx = canvas.getContext('2d');
             if (!ctx) return reject(new Error('Could not get canvas context'));
-            
-            if (file.type === 'image/png' && outputFormat !== 'png') {
-              ctx.fillStyle = '#fff';
-              ctx.fillRect(0, 0, canvas.width, canvas.height);
-            }
 
             ctx.drawImage(img, 0, 0, newWidth, newHeight);
             
@@ -459,5 +454,7 @@ export function ConversionForm() {
     </div>
   );
 }
+
+    
 
     

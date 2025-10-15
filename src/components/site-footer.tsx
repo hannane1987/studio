@@ -7,13 +7,16 @@ export function SiteFooter() {
         <p className="text-balance text-center text-sm leading-loose text-muted-foreground md:text-left">
           Built by Medoy Labs 🧠 — Privacy First
         </p>
-        <div className="flex items-center gap-4">
-          <Link href="/privacy" className="text-sm text-muted-foreground hover:underline">
+        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+          <Link href="/privacy" className="hover:underline">
             Privacy Policy
           </Link>
-          <Link href="/terms" className="text-sm text-muted-foreground hover:underline">
+          <Link href="/terms" className="hover:underline">
             Terms of Service
           </Link>
+          <a href="https://buymeacoffee.com/midoy" target="_blank" rel="noopener noreferrer" className="hover:underline">
+            Buy me a coffee ☕
+          </a>
         </div>
       </div>
     </footer>

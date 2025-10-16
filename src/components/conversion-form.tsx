@@ -451,6 +451,12 @@ export function ConversionForm() {
              });
              if (individualResult.success && individualResult.data) {
                 finalOptions = individualResult.data;
+             } else {
+                toast({
+                  variant: "default",
+                  title: "AI Instruction Unclear",
+                  description: `AI instruction for "${fileInfo.name}" was unclear, using global settings.`,
+                });
              }
           }
           
@@ -656,5 +662,7 @@ export function ConversionForm() {
     </div>
   );
 }
+
+    
 
     

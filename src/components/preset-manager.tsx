@@ -57,7 +57,7 @@ export function PresetManager({
   if (isSaveButton) {
      return (
       <>
-        <Button variant="outline" size="lg" onClick={() => setIsSaveDialogOpen(true)}>
+        <Button type="button" variant="outline" size="lg" onClick={() => setIsSaveDialogOpen(true)}>
             <Save className="h-5 w-5" />
             <span className="sr-only">Save as Preset</span>
         </Button>

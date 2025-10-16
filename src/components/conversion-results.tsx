@@ -117,11 +117,11 @@ function ResultCard({ result }: { result: ConversionResult }) {
                     </a>
                   </Button>
                </div>
-               {canOptimize && (
-                  <PdfOptimizer sourceImages={result.sourceImages!} initialSize={result.convertedSize} />
-                )}
             </div>
           </div>
+          {canOptimize && (
+            <PdfOptimizer sourceImages={result.sourceImages!} initialSize={result.convertedSize} />
+          )}
         </CardContent>
       </Card>
   )

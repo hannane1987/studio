@@ -2,15 +2,14 @@
 "use client";
 
 import Image from "next/image";
-import { Download, Archive, RefreshCw, FileText, Loader2, Sparkles } from "lucide-react";
+import { Download, Archive, RefreshCw, FileText } from "lucide-react";
 import { Button } from "./ui/button";
 import { Card, CardContent } from "./ui/card";
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
-import type { ConversionResult, FileWithInstructions } from "@/lib/types";
+import type { ConversionResult } from "@/lib/types";
 import { Badge } from "./ui/badge";
-import { useState } from "react";
-import { performImageToPdfConversion } from "./conversion-form";
+import { PdfOptimizer } from "./pdf-optimizer";
 
 interface ConversionResultsProps {
   results: ConversionResult[];
@@ -50,30 +49,7 @@ async function downloadAsZip(results: ConversionResult[]) {
 }
 
 function ResultCard({ result }: { result: ConversionResult }) {
-  const [isOptimizing, setIsOptimizing] = useState(false);
-  const [optimizedResult, setOptimizedResult] = useState<ConversionResult | null>(null);
-
   const canOptimize = result.outputFormat === 'PDF' && result.sourceImages && result.sourceImages.length > 0;
-
-  const handleOptimizePdf = async () => {
-    if (!canOptimize) return;
-    setIsOptimizing(true);
-    try {
-      const optimizedBlob = await performImageToPdfConversion(result.sourceImages!, 70); // Re-gen with 70% quality
-      const newResult: ConversionResult = {
-        ...result,
-        convertedSize: optimizedBlob.size,
-        convertedUrl: URL.createObjectURL(optimizedBlob),
-      };
-      setOptimizedResult(newResult);
-    } catch (error) {
-      console.error("PDF optimization failed:", error);
-    } finally {
-      setIsOptimizing(false);
-    }
-  };
-
-  const finalResult = optimizedResult || result;
 
   return (
       <Card className="overflow-hidden">
@@ -114,46 +90,34 @@ function ResultCard({ result }: { result: ConversionResult }) {
 
             {/* Converted Item Column */}
             <div className="space-y-2 w-1/2">
-               <p className="text-sm font-medium text-center text-muted-foreground">{optimizedResult ? 'Optimized' : 'Converted'}</p>
+               <p className="text-sm font-medium text-center text-muted-foreground">Converted</p>
               <div className="relative aspect-video bg-muted rounded-md flex items-center justify-center overflow-hidden border">
-                  {finalResult.outputFormat === 'PDF' ? (
+                  {result.outputFormat === 'PDF' ? (
                       <div className="flex flex-col items-center gap-2 text-muted-foreground">
                           <FileText className="h-10 w-10" />
                       </div>
                   ) : (
                       <Image
-                          src={finalResult.convertedUrl}
-                          alt={`Preview of ${finalResult.fileName}`}
+                          src={result.convertedUrl}
+                          alt={`Preview of ${result.fileName}`}
                           width={400}
                           height={225}
                           className="object-contain w-full h-full"
                       />
                   )}
-                  <Badge variant="default" className="absolute top-2 right-2">{finalResult.outputFormat}</Badge>
+                  <Badge variant="default" className="absolute top-2 right-2">{result.outputFormat}</Badge>
               </div>
                <div className="flex justify-between items-center text-xs text-muted-foreground px-1">
-                 <span className="font-semibold text-foreground">{formatBytes(finalResult.convertedSize)}</span>
+                 <span className="font-semibold text-foreground">{formatBytes(result.convertedSize)}</span>
                  <Button asChild size="sm" variant="ghost" className="h-auto px-2 py-1">
-                    <a href={finalResult.convertedUrl} download={finalResult.fileName}>
+                    <a href={result.convertedUrl} download={result.fileName}>
                       <Download className="mr-1.5 h-3 w-3" />
                       Download
                     </a>
                   </Button>
                </div>
                {canOptimize && (
-                  <div className="text-center pt-1">
-                    {isOptimizing ? (
-                        <Button variant="outline" size="sm" disabled className="w-full">
-                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                           Optimizing...
-                        </Button>
-                    ) : !optimizedResult ? (
-                        <Button onClick={handleOptimizePdf} variant="outline" size="sm" className="w-full">
-                          <Sparkles className="mr-2 h-4 w-4" />
-                          Optimize PDF
-                        </Button>
-                    ) : null }
-                  </div>
+                  <PdfOptimizer sourceImages={result.sourceImages!} initialSize={result.convertedSize} />
                 )}
             </div>
           </div>

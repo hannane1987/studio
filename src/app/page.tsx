@@ -13,7 +13,11 @@ const faqItems = [
   },
   {
     question: "Which image formats can I convert?",
-    answer: "You can convert between JPEG, PNG, GIF, AVIF, WebP, and HEIC. You can also convert PDF pages to images and import basic PSD files. More formats are coming soon!"
+    answer: "You can convert between JPEG, PNG, GIF, AVIF, WebP, and HEIC. You can also convert PDF pages to images and import basic PSD and DXF files. More formats are coming soon!"
+  },
+  {
+    question: "Do you support PSD and DXF files?",
+    answer: "Yes, support for both is in beta. For PSD, we recommend files under 100MB in RGB/8-bit format, as CMYK, 16-bit, and very large files may not work. For DXF, only 2D entities are supported. Like all other files, your PSDs and DXFs are processed locally on your device for privacy. You can download sample files to test: [Sample PSD](https://www.google.com/search?q=sample+psd+file) / [Sample DXF](https://www.google.com/search?q=sample+dxf+file)."
   },
   {
     question: "Does converting an image reduce quality?",

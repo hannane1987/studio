@@ -246,7 +246,7 @@ export function ConversionForm() {
 
         const conversionPromises = data.files.map(async (fileInfo) => {
           const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
-          let finalOptions = globalOptions;
+          let finalOptions: ImageConversionOptionsOutput | null = null;
 
           // If individual instructions exist, they take precedence
           if (fileInfo.individualInstructions && fileInfo.individualInstructions.trim().length > 2) {
@@ -373,22 +373,6 @@ export function ConversionForm() {
                   )}
                 </div>
             </div>
-             <Controller
-                name="additionalInstructions"
-                control={control}
-                render={({ field }) => (
-                    <div className="relative">
-                        <Label htmlFor="ai-instructions" className="sr-only">AI Instructions</Label>
-                        <textarea
-                            id="ai-instructions"
-                            {...field}
-                            placeholder="Or, tell the AI what you want (e.g. 'convert to webp and resize to 500px wide')"
-                            className="w-full rounded-md border border-input bg-transparent px-4 py-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                            rows={2}
-                        />
-                    </div>
-                )}
-                />
           </div>
           
           <div className="flex items-center gap-2">

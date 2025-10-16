@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2, Sparkles } from "lucide-react";
 import * as pdfjsLib from 'pdfjs-dist';
+import { jsPDF } from "jspdf";
 import { ImageUploader } from "@/components/image-uploader";
 import { ConversionResults } from "@/components/conversion-results";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,7 @@ import {
 } from "@/lib/actions";
 import { Label } from "./ui/label";
 import { Slider } from "./ui/slider";
-import type { ImageConversionOptionsOutput, ConversionResult, ConversionFormValues as FormValues, Preset } from "@/lib/types";
+import type { ImageConversionOptionsOutput, ConversionResult, ConversionFormValues as FormValues, Preset, FileWithInstructions } from "@/lib/types";
 import { conversionFormSchema as formSchema } from "@/lib/types";
 import heicConvert from 'heic-convert';
 import { PresetManager } from "./preset-manager";
@@ -48,6 +49,44 @@ function formatBytes(bytes: number) {
   const sizes = ['Bytes', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+// Image to PDF conversion function
+async function performImageToPdfConversion(files: FileWithInstructions[]): Promise<Blob> {
+    const doc = new jsPDF();
+    
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (i > 0) {
+            doc.addPage();
+        }
+        
+        const img = new Image();
+        img.src = file.dataUrl;
+        await new Promise(resolve => { img.onload = resolve; });
+
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const pageAspectRatio = pageWidth / pageHeight;
+        const imageAspectRatio = img.width / img.height;
+
+        let imgWidth, imgHeight;
+
+        if (imageAspectRatio > pageAspectRatio) {
+            imgWidth = pageWidth;
+            imgHeight = pageWidth / imageAspectRatio;
+        } else {
+            imgHeight = pageHeight;
+            imgWidth = pageHeight * imageAspectRatio;
+        }
+        
+        const x = (pageWidth - imgWidth) / 2;
+        const y = (pageHeight - imgHeight) / 2;
+
+        doc.addImage(img, file.type.split('/')[1].toUpperCase(), x, y, imgWidth, imgHeight);
+    }
+    
+    return doc.output('blob');
 }
 
 
@@ -269,10 +308,10 @@ export function ConversionForm() {
 
   // If a PDF is uploaded, filter out formats that are not valid image outputs
   const outputFormats = useMemo(() => {
-    const allFormats = ["jpeg", "png", "gif", "webp", "avif", "heic"];
+    const allFormats = ["jpeg", "png", "gif", "webp", "avif", "heic", "pdf"];
     if (containsPdf) {
-      // PDF can only be converted to raster image formats, HEIC is not supported by canvas.
-      return allFormats.filter(f => f !== 'heic');
+      // PDF can only be converted to raster image formats, HEIC and PDF output not supported.
+      return allFormats.filter(f => f !== 'heic' && f !== 'pdf');
     }
     return allFormats;
   }, [containsPdf]);
@@ -291,7 +330,7 @@ export function ConversionForm() {
 
   // Effect to calculate estimated size for the first image file
   useEffect(() => {
-    if (watchedFirstFile && !isPending) {
+    if (watchedFirstFile && !isPending && watchedFormat !== 'pdf') {
       const estimate = async () => {
         setIsEstimating(true);
         try {
@@ -314,7 +353,8 @@ export function ConversionForm() {
     debouncedFormat,
     watchedFirstFile,
     isPending,
-    showQualitySlider
+    showQualitySlider,
+    watchedFormat
   ]);
 
 
@@ -361,6 +401,18 @@ export function ConversionForm() {
     setResults([]);
     startTransition(async () => {
       try {
+        if (data.imageFormat === 'pdf') {
+            const pdfBlob = await performImageToPdfConversion(data.files);
+            setResults([{
+                fileName: 'converted-images.pdf',
+                sourceType: 'image', // Tricky, but we'll call it this for now
+                convertedSize: pdfBlob.size,
+                convertedUrl: URL.createObjectURL(pdfBlob),
+                outputFormat: 'PDF',
+            }]);
+            return;
+        }
+
         const conversionPromises = data.files.map(async (fileInfo) => {
           const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
 

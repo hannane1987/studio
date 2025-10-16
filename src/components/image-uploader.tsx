@@ -2,7 +2,7 @@
 "use client";
 
 import { useRef, useState, useCallback, useEffect } from "react";
-import { CloudUpload, X, GripVertical, Wand2 } from "lucide-react";
+import { CloudUpload, X, GripVertical, Wand2, Pencil } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
@@ -13,6 +13,7 @@ import type { Control, UseFieldArrayAppend, UseFieldArrayMove, UseFieldArrayRemo
 import type { ConversionFormValues, FileWithInstructions } from "@/lib/types";
 import { Input } from "./ui/input";
 import { OnboardingTooltip } from "./onboarding-tooltip";
+import { ImageEditorModal } from "./image-editor-modal";
 
 interface ImageUploaderProps {
   control: Control<ConversionFormValues>;
@@ -39,6 +40,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const [editingFile, setEditingFile] = useState<{ index: number; file: FileWithInstructions } | null>(null);
 
   const handleFileChange = useCallback(
     (selectedFiles: FileList | null) => {
@@ -72,6 +74,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
       }
 
       const fileInfos = newFiles.map(file => ({ 
+        fileId: `${file.name}-${file.lastModified}-${file.size}`, // Create a reasonably unique ID
         name: file.name, 
         size: file.size, 
         type: file.type, 
@@ -119,6 +122,20 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
     move(result.source.index, result.destination.index);
   };
 
+  const onSaveEdit = (newDaTaUrl: string) => {
+    if (editingFile) {
+        // Find the specific file in the `fields` array by its unique fileId
+        const fieldIndex = fields.findIndex(f => f.fileId === editingFile.file.fileId);
+        if (fieldIndex !== -1) {
+            // Revoke the old object URL to prevent memory leaks
+            URL.revokeObjectURL(fields[fieldIndex].dataUrl);
+            // Update the specific field's dataUrl
+            setValue(`files.${fieldIndex}.dataUrl`, newDaTaUrl, { shouldDirty: true });
+        }
+        setEditingFile(null); // Close the modal
+    }
+  };
+
   useEffect(() => {
     return () => {
       fields.forEach((file: any) => URL.revokeObjectURL(file.dataUrl));
@@ -139,113 +156,129 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
   );
 
   return (
-      <div
-        className={cn(
-          "relative flex flex-col items-center justify-center w-full transition-colors duration-300 border-2 border-dashed rounded-lg cursor-pointer",
-          isDragging ? "border-primary bg-primary/10" : "border-border hover:border-primary/50 hover:bg-muted/50",
-          fields.length === 0 && "p-8",
-          fields.length > 0 && "p-4 cursor-default border-solid hover:border-border"
+      <>
+        {editingFile && (
+            <ImageEditorModal
+                isOpen={!!editingFile}
+                onClose={() => setEditingFile(null)}
+                src={editingFile.file.dataUrl}
+                onSave={onSaveEdit}
+            />
         )}
-        onDragEnter={handleDragEnter}
-        onDragLeave={handleDragLeave}
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
-        onClick={() => fields.length === 0 && fileInputRef.current?.click()}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={[...ALLOWED_FILE_TYPES, ".heic", ".heif"].join(",")}
-          multiple
-          className="hidden"
-          onChange={(e) => handleFileChange(e.target.files)}
-        />
-        {fields.length === 0 ? (
-          <div className="text-center space-y-4 text-muted-foreground">
-            <div className="flex justify-center">
-              <CloudUpload className="h-10 w-10" />
+        <div
+            className={cn(
+            "relative flex flex-col items-center justify-center w-full transition-colors duration-300 border-2 border-dashed rounded-lg cursor-pointer",
+            isDragging ? "border-primary bg-primary/10" : "border-border hover:border-primary/50 hover:bg-muted/50",
+            fields.length === 0 && "p-8",
+            fields.length > 0 && "p-4 cursor-default border-solid hover:border-border"
+            )}
+            onDragEnter={handleDragEnter}
+            onDragLeave={handleDragLeave}
+            onDragOver={handleDragOver}
+            onDrop={handleDrop}
+            onClick={() => fields.length === 0 && fileInputRef.current?.click()}
+        >
+            <input
+            ref={fileInputRef}
+            type="file"
+            accept={[...ALLOWED_FILE_TYPES, ".heic", ".heif"].join(",")}
+            multiple
+            className="hidden"
+            onChange={(e) => handleFileChange(e.target.files)}
+            />
+            {fields.length === 0 ? (
+            <div className="text-center space-y-4 text-muted-foreground">
+                <div className="flex justify-center">
+                <CloudUpload className="h-10 w-10" />
+                </div>
+                <p className="font-medium text-foreground">
+                Drag & drop your images here
+                </p>
+                <div className="flex items-center justify-center flex-wrap gap-2">
+                    {formatBadges.map(format => (
+                    <Badge key={format} variant="secondary" className="text-xs">{format}</Badge>
+                    ))}
+                </div>
             </div>
-            <p className="font-medium text-foreground">
-              Drag & drop your images here
-            </p>
-             <div className="flex items-center justify-center flex-wrap gap-2">
-                {formatBadges.map(format => (
-                  <Badge key={format} variant="secondary" className="text-xs">{format}</Badge>
-                ))}
-            </div>
-          </div>
-        ) : (
-          <div className="w-full space-y-4">
-             <DragDropContext onDragEnd={onDragEnd}>
-                <Droppable droppableId="files-droppable">
-                    {(provided) => (
-                        <div ref={provided.innerRef} {...provided.droppableProps} className="space-y-3">
-                            {fields.map((field, index) => (
-                                <Draggable key={field.id} draggableId={field.id!} index={index}>
-                                    {(provided, snapshot) => (
-                                        <div
-                                            ref={provided.innerRef}
-                                            {...provided.draggableProps}
-                                            className={cn(
-                                                "p-3 bg-background rounded-lg border flex items-center gap-4",
-                                                snapshot.isDragging && "shadow-lg ring-2 ring-primary"
-                                            )}
-                                        >
-                                            <div {...provided.dragHandleProps} className="cursor-grab text-muted-foreground">
-                                                <GripVertical className="h-5 w-5" />
-                                            </div>
-                                            <Image
-                                                src={field.type === 'application/pdf' ? '/pdf-icon.png' : field.dataUrl} // Use a placeholder for PDFs
-                                                alt={field.name}
-                                                width={64}
-                                                height={64}
-                                                className="w-16 h-16 object-cover rounded-md border"
-                                            />
-                                            <div className="flex-grow space-y-1">
-                                                <p className="text-sm font-medium leading-none truncate">{field.name}</p>
-                                                <p className="text-xs text-muted-foreground">{formatBytes(field.size)}</p>
-                                                {index === 0 ? (
-                                                  <OnboardingTooltip
-                                                    tooltipId="ai-instructions"
-                                                    title="Use AI Instructions"
-                                                    description="Try things like 'resize to 500px wide', 'make it sepia', or 'compress to 80% quality'."
-                                                    side="bottom"
-                                                    align="start"
-                                                  >
-                                                    {instructionInput(index)}
-                                                  </OnboardingTooltip>
-                                                ) : (
-                                                  instructionInput(index)
+            ) : (
+            <div className="w-full space-y-4">
+                <DragDropContext onDragEnd={onDragEnd}>
+                    <Droppable droppableId="files-droppable">
+                        {(provided) => (
+                            <div ref={provided.innerRef} {...provided.droppableProps} className="space-y-3">
+                                {fields.map((field, index) => (
+                                    <Draggable key={field.fileId} draggableId={field.fileId!} index={index}>
+                                        {(provided, snapshot) => (
+                                            <div
+                                                ref={provided.innerRef}
+                                                {...provided.draggableProps}
+                                                className={cn(
+                                                    "p-3 bg-background rounded-lg border flex items-center gap-4",
+                                                    snapshot.isDragging && "shadow-lg ring-2 ring-primary"
                                                 )}
+                                            >
+                                                <div {...provided.dragHandleProps} className="cursor-grab text-muted-foreground">
+                                                    <GripVertical className="h-5 w-5" />
+                                                </div>
+                                                <Image
+                                                    src={field.type === 'application/pdf' ? '/pdf-icon.png' : field.dataUrl} // Use a placeholder for PDFs
+                                                    alt={field.name}
+                                                    width={64}
+                                                    height={64}
+                                                    className="w-16 h-16 object-cover rounded-md border"
+                                                />
+                                                <div className="flex-grow space-y-1">
+                                                    <p className="text-sm font-medium leading-none truncate">{field.name}</p>
+                                                    <p className="text-xs text-muted-foreground">{formatBytes(field.size)}</p>
+                                                    {index === 0 ? (
+                                                    <OnboardingTooltip
+                                                        tooltipId="ai-instructions"
+                                                        title="Use AI Instructions"
+                                                        description="Try things like 'resize to 500px wide', 'make it sepia', or 'compress to 80% quality'."
+                                                        side="bottom"
+                                                        align="start"
+                                                    >
+                                                        {instructionInput(index)}
+                                                    </OnboardingTooltip>
+                                                    ) : (
+                                                    instructionInput(index)
+                                                    )}
+                                                </div>
+                                                {field.type !== 'application/pdf' && (
+                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => setEditingFile({ index, file: field })}>
+                                                        <Pencil className="h-4 w-4" />
+                                                        <span className="sr-only">Edit</span>
+                                                    </Button>
+                                                )}
+                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => handleRemoveFile(index)}>
+                                                    <X className="h-4 w-4" />
+                                                    <span className="sr-only">Remove</span>
+                                                </Button>
                                             </div>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => handleRemoveFile(index)}>
-                                                <X className="h-4 w-4" />
-                                                <span className="sr-only">Remove</span>
-                                            </Button>
-                                        </div>
-                                    )}
-                                </Draggable>
-                            ))}
-                            {provided.placeholder}
-                        </div>
-                    )}
-                </Droppable>
-            </DragDropContext>
+                                        )}
+                                    </Draggable>
+                                ))}
+                                {provided.placeholder}
+                            </div>
+                        )}
+                    </Droppable>
+                </DragDropContext>
 
-             <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={(e) => {
-                e.stopPropagation();
-                fileInputRef.current?.click();
-              }}
-            >
-              <CloudUpload className="mr-2 h-4 w-4" />
-              Add More Files
-            </Button>
-          </div>
-        )}
-      </div>
+                <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    fileInputRef.current?.click();
+                }}
+                >
+                <CloudUpload className="mr-2 h-4 w-4" />
+                Add More Files
+                </Button>
+            </div>
+            )}
+        </div>
+      </>
   );
 }

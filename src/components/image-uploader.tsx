@@ -128,6 +128,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
     return () => {
       fields.forEach((file: any) => URL.revokeObjectURL(file.dataUrl));
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); 
 
   return (
@@ -255,5 +256,3 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
     </TooltipProvider>
   );
 }
-
-    

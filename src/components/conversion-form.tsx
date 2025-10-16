@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useTransition, useEffect, useCallback } from "react";
+import { useState, useTransition, useCallback } from "react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -25,7 +25,7 @@ import {
 } from "@/lib/actions";
 import { Label } from "./ui/label";
 import { Slider } from "./ui/slider";
-import type { ImageConversionOptionsOutput, ConversionResult, ConversionFormValues as FormValues, Preset, FileWithInstructions } from "@/lib/types";
+import type { ImageConversionOptionsOutput, ConversionResult, ConversionFormValues as FormValues, Preset } from "@/lib/types";
 import { conversionFormSchema as formSchema } from "@/lib/types";
 import heicConvert from 'heic-convert';
 import { PresetManager } from "./preset-manager";
@@ -205,16 +205,13 @@ export function ConversionForm() {
     setValue("imageFormat", preset.settings.imageFormat);
     setValue("quality", preset.settings.quality);
     if(preset.settings.additionalInstructions) {
-        const currentFiles = getValues("files");
-        currentFiles.forEach((file, index) => {
-            setValue(`files.${index}.individualInstructions`, preset.settings.additionalInstructions);
-        });
+        setValue('additionalInstructions', preset.settings.additionalInstructions);
     }
     toast({
       title: "Preset Applied",
       description: `The "${preset.name}" preset settings have been applied.`,
     });
-  }, [setValue, toast, getValues]);
+  }, [setValue, toast]);
 
   const onSavePreset = (name: string) => {
     const currentSettings = getValues();
@@ -223,8 +220,7 @@ export function ConversionForm() {
       settings: {
         imageFormat: currentSettings.imageFormat,
         quality: currentSettings.quality,
-        // We'll save the instructions from the first file as the preset's instructions
-        additionalInstructions: currentSettings.files[0]?.individualInstructions || "",
+        additionalInstructions: currentSettings.additionalInstructions || "",
       }
     };
     addPreset(newPreset);
@@ -238,9 +234,19 @@ export function ConversionForm() {
     setResults([]);
     startTransition(async () => {
       try {
+        let globalOptions: ImageConversionOptionsOutput | null = null;
+        if (data.additionalInstructions && data.additionalInstructions.trim().length > 2) {
+          const globalResult = await generateOptionsFromNaturalLanguage({
+            additionalInstructions: data.additionalInstructions,
+          });
+          if (globalResult.success && globalResult.data) {
+            globalOptions = globalResult.data;
+          }
+        }
+
         const conversionPromises = data.files.map(async (fileInfo) => {
           const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
-          let conversionOptions: ImageConversionOptionsOutput | null = null;
+          let finalOptions = globalOptions;
 
           // If individual instructions exist, they take precedence
           if (fileInfo.individualInstructions && fileInfo.individualInstructions.trim().length > 2) {
@@ -248,13 +254,13 @@ export function ConversionForm() {
                 additionalInstructions: fileInfo.individualInstructions,
              });
              if (individualResult.success && individualResult.data) {
-                conversionOptions = individualResult.data;
+                finalOptions = individualResult.data;
              }
           }
           
-          const outputFormat = conversionOptions?.format || data.imageFormat;
-          const quality = showQualitySlider ? (conversionOptions?.quality ?? data.quality[0]) : 100;
-          const resizeOptions = conversionOptions?.resize;
+          const outputFormat = finalOptions?.format || data.imageFormat;
+          const quality = showQualitySlider ? (finalOptions?.quality ?? data.quality[0]) : 100;
+          const resizeOptions = finalOptions?.resize;
           
           const convertedBlob = await performConversion(file, outputFormat, quality, resizeOptions);
           
@@ -367,6 +373,22 @@ export function ConversionForm() {
                   )}
                 </div>
             </div>
+             <Controller
+                name="additionalInstructions"
+                control={control}
+                render={({ field }) => (
+                    <div className="relative">
+                        <Label htmlFor="ai-instructions" className="sr-only">AI Instructions</Label>
+                        <textarea
+                            id="ai-instructions"
+                            {...field}
+                            placeholder="Or, tell the AI what you want (e.g. 'convert to webp and resize to 500px wide')"
+                            className="w-full rounded-md border border-input bg-transparent px-4 py-3 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            rows={2}
+                        />
+                    </div>
+                )}
+                />
           </div>
           
           <div className="flex items-center gap-2">
@@ -400,5 +422,3 @@ export function ConversionForm() {
     </div>
   );
 }
-
-    

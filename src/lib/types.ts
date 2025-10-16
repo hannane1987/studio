@@ -28,6 +28,7 @@ export type ConversionResult = {
 };
 
 export const fileSchema = z.object({
+  id: z.string().optional(), // id is for dnd
   name: z.string(),
   size: z.number(),
   type: z.string(),
@@ -66,5 +67,3 @@ export const presetSchema = z.object({
 });
 
 export type Preset = z.infer<typeof presetSchema>;
-
-    

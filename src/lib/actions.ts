@@ -82,12 +82,13 @@ export async function savePresetAction(data: z.infer<typeof presetSchema>) {
       createdAt: serverTimestamp(),
     };
     const collectionRef = collection(firestore, `users/${userId}/presets`);
-    const docPromise = addDocumentNonBlocking(collectionRef, presetWithTimestamp);
-    // We can't easily return the ID from a non-blocking add, so we'll rely on the client to refetch or optimistically update.
+    // Not awaiting this is key for non-blocking UI
+    addDocumentNonBlocking(collectionRef, presetWithTimestamp);
     return { success: true };
   } catch (error) {
     console.error("Failed to save preset:", error);
-    return { success: false, error: "Failed to save preset." };
+    // It's better to return a consistent error object shape
+    return { success: false, error: error instanceof Error ? error.message : "Failed to save preset." };
   }
 }
 
@@ -104,11 +105,12 @@ export async function deletePresetAction(presetId: string) {
     }
 
     const docRef = doc(firestore, `users/${userId}/presets`, presetId);
+    // Not awaiting this is key
     deleteDocumentNonBlocking(docRef);
 
     return { success: true };
   } catch (error) {
     console.error("Failed to delete preset:", error);
-    return { success: false, error: "Failed to delete preset." };
+    return { success: false, error: error instanceof Error ? error.message : "Failed to delete preset." };
   }
 }

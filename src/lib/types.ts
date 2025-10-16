@@ -18,6 +18,16 @@ export const ImageConversionOptionsOutputSchema = z.object({
 export type ImageConversionOptionsOutput = z.infer<typeof ImageConversionOptionsOutputSchema>;
 
 
+export const fileSchema = z.object({
+  id: z.string().optional(), // id is for dnd
+  name: z.string(),
+  size: z.number(),
+  type: z.string(),
+  dataUrl: z.string(),
+  individualInstructions: z.string().optional(),
+});
+export type FileWithInstructions = z.infer<typeof fileSchema>;
+
 export type ConversionResult = {
   fileName: string;
   sourceType: 'image' | 'pdf';
@@ -28,17 +38,8 @@ export type ConversionResult = {
   convertedSize: number;
   convertedUrl: string;
   outputFormat: string;
+  sourceImages?: FileWithInstructions[]; // For PDF optimization
 };
-
-export const fileSchema = z.object({
-  id: z.string().optional(), // id is for dnd
-  name: z.string(),
-  size: z.number(),
-  type: z.string(),
-  dataUrl: z.string(),
-  individualInstructions: z.string().optional(),
-});
-export type FileWithInstructions = z.infer<typeof fileSchema>;
 
 
 export const conversionFormSchema = z.object({
@@ -71,5 +72,3 @@ export const presetSchema = z.object({
 });
 
 export type Preset = z.infer<typeof presetSchema>;
-
-    

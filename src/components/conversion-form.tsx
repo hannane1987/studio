@@ -54,8 +54,9 @@ function formatBytes(bytes: number) {
 }
 
 // Image to PDF conversion function
-async function performImageToPdfConversion(files: FileWithInstructions[]): Promise<Blob> {
+export async function performImageToPdfConversion(files: FileWithInstructions[], quality: number = 100): Promise<Blob> {
     const doc = new jsPDF();
+    const jpegQuality = quality / 100;
     
     for (let i = 0; i < files.length; i++) {
         const file = files[i];
@@ -85,7 +86,8 @@ async function performImageToPdfConversion(files: FileWithInstructions[]): Promi
         const x = (pageWidth - imgWidth) / 2;
         const y = (pageHeight - imgHeight) / 2;
 
-        doc.addImage(img, file.type.split('/')[1].toUpperCase(), x, y, imgWidth, imgHeight);
+        // Use JPEG with quality setting for compression. PNG in PDF is lossless and large.
+        doc.addImage(img, 'JPEG', x, y, imgWidth, imgHeight, undefined, 'FAST', jpegQuality);
     }
     
     return doc.output('blob');
@@ -410,13 +412,14 @@ export function ConversionForm() {
     startTransition(async () => {
       try {
         if (data.imageFormat === 'pdf') {
-            const pdfBlob = await performImageToPdfConversion(data.files);
+            const pdfBlob = await performImageToPdfConversion(data.files, data.quality[0]);
             setResults([{
                 fileName: 'converted-images.pdf',
                 sourceType: 'image',
                 convertedSize: pdfBlob.size,
                 convertedUrl: URL.createObjectURL(pdfBlob),
                 outputFormat: 'PDF',
+                sourceImages: data.files // Pass original files for potential re-compression
             }]);
             return;
         }
@@ -569,13 +572,15 @@ export function ConversionForm() {
           )}
           
           <div className="space-y-6">
-            <PresetManager
-                presets={presets}
-                onApplyPreset={applyPreset}
-                onSavePreset={onSavePreset}
-                onDeletePreset={removePreset}
-                isLoading={isPresetLoading}
-            />
+             <div className="flex gap-2">
+                <PresetManager
+                    presets={presets}
+                    onApplyPreset={applyPreset}
+                    onSavePreset={onSavePreset}
+                    onDeletePreset={removePreset}
+                    isLoading={isPresetLoading}
+                />
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                 <div className="space-y-2">
                   <Label htmlFor="imageFormat">Global Output Format</Label>
@@ -662,7 +667,3 @@ export function ConversionForm() {
     </div>
   );
 }
-
-    
-
-    

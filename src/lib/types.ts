@@ -20,8 +20,10 @@ export type ImageConversionOptionsOutput = z.infer<typeof ImageConversionOptions
 
 export type ConversionResult = {
   fileName: string;
-  originalSize: number;
-  originalUrl: string;
+  sourceType: 'image' | 'pdf';
+  originalSize?: number; // Optional for PDFs
+  originalUrl?: string; // Optional for PDFs
+  originalPage?: number; // Optional for images
   convertedSize: number;
   convertedUrl: string;
   outputFormat: string;

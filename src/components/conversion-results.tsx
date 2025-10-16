@@ -2,7 +2,7 @@
 "use client";
 
 import Image from "next/image";
-import { Download, Archive, RefreshCw } from "lucide-react";
+import { Download, Archive, RefreshCw, FileText } from "lucide-react";
 import { Button } from "./ui/button";
 import { Card, CardContent } from "./ui/card";
 import JSZip from 'jszip';
@@ -71,19 +71,28 @@ export function ConversionResults({ results, onReset }: ConversionResultsProps) 
         {results.map((result, index) => (
           <Card key={index} className="overflow-hidden">
             <CardContent className="p-4 grid grid-cols-2 gap-4 items-center">
-              {/* Original Image */}
+              {/* Original Item */}
               <div className="space-y-2">
                 <p className="text-sm font-medium text-center text-muted-foreground">Original</p>
                 <div className="aspect-video bg-muted rounded-md flex items-center justify-center overflow-hidden border">
-                    <Image
-                        src={result.originalUrl}
+                    {result.sourceType === 'pdf' ? (
+                       <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                            <FileText className="h-10 w-10" />
+                            <span className="text-xs font-medium">Page {result.originalPage} of PDF</span>
+                       </div>
+                    ) : (
+                      <Image
+                        src={result.originalUrl!}
                         alt={`Preview of original image`}
                         width={400}
                         height={225}
                         className="object-contain w-full h-full"
                       />
+                    )}
                 </div>
-                 <p className="text-xs text-muted-foreground text-center">{formatBytes(result.originalSize)}</p>
+                 {result.sourceType !== 'pdf' && result.originalSize && (
+                   <p className="text-xs text-muted-foreground text-center">{formatBytes(result.originalSize)}</p>
+                 )}
               </div>
 
               {/* Converted Image */}

@@ -79,8 +79,8 @@ async function performPdfConversion(
                     
                     results.push({
                         fileName: newFileName,
-                        originalSize: file.size / pdf.numPages, // Approximate size
-                        originalUrl: '', // No direct URL for a single page
+                        sourceType: 'pdf',
+                        originalPage: i,
                         convertedSize: blob.size,
                         convertedUrl: URL.createObjectURL(blob),
                         outputFormat: outputFormat.toUpperCase(),
@@ -333,6 +333,7 @@ export function ConversionForm() {
 
           return {
             fileName: newFileName,
+            sourceType: 'image',
             originalSize: file.size,
             originalUrl: fileInfo.dataUrl,
             convertedSize: convertedBlob.size,

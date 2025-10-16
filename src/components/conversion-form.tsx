@@ -8,7 +8,7 @@ import { z } from "zod";
 import { Loader2, Sparkles, Wand2 } from "lucide-react";
 import * as pdfjsLib from 'pdfjs-dist';
 import { jsPDF } from "jspdf";
-import * as agPsd from 'ag-psd';
+import { readPsd, ColorMode } from 'ag-psd';
 import { ImageUploader } from "@/components/image-uploader";
 import { ConversionResults } from "@/components/conversion-results";
 import { Button } from "@/components/ui/button";
@@ -162,13 +162,13 @@ async function performPdfConversion(
 // PSD to Image conversion function
 async function performPsdConversion(file: File): Promise<HTMLCanvasElement> {
   const buffer = await file.arrayBuffer();
-  const psdFile = agPsd.read(new Uint8Array(buffer));
+  const psdFile = readPsd(new Uint8Array(buffer));
 
   if (!psdFile.canvas) {
     if (psdFile.bitsPerChannel === 16) {
       throw new Error("16-bit PSDs are not supported. Please save as 8-bit.");
     }
-    if (psdFile.colorMode === agPsd.ColorMode.CMYK) {
+    if (psdFile.colorMode === ColorMode.CMYK) {
       throw new Error("CMYK PSDs are not supported. Please convert to RGB mode.");
     }
     throw new Error("Failed to read PSD file. It may be an unsupported format.");
@@ -311,6 +311,7 @@ export function ConversionForm() {
   const [isEstimating, setIsEstimating] = useState(false);
   const [pdfProgress, setPdfProgress] = useState<{current: number, total: number} | null>(null);
   const [conversionProgress, setConversionProgress] = useState<string | null>(null);
+  const [lastConversionSettings, setLastConversionSettings] = useState<FormValues | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -416,7 +417,20 @@ export function ConversionForm() {
       globalInstructions: "",
       overrideIndividual: false,
     });
+    setLastConversionSettings(null);
   }
+
+  const handleEdit = () => {
+    if (lastConversionSettings) {
+      reset(lastConversionSettings);
+      setValue('files', lastConversionSettings.files);
+      setResults([]);
+      // Scroll to top of the form
+      const formElement = document.querySelector('form');
+      formElement?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
 
   const applyPreset = useCallback((preset: Preset) => {
     setValue("imageFormat", preset.settings.imageFormat);
@@ -450,6 +464,7 @@ export function ConversionForm() {
 
   const onSubmit = (data: FormValues) => {
     setResults([]);
+    setLastConversionSettings(data);
     setPdfProgress(null);
     setConversionProgress(null);
     startTransition(async () => {
@@ -593,7 +608,12 @@ export function ConversionForm() {
       {results.length > 0 && !isPending ? (
         <div className="mt-8 animate-in fade-in-50 duration-500">
            <h2 className="text-lg font-medium text-center mb-4">Conversion Complete!</h2>
-          <ConversionResults results={results} onReset={handleReset} />
+          <ConversionResults 
+            results={results} 
+            onReset={handleReset} 
+            onEdit={handleEdit}
+            canEdit={!!lastConversionSettings?.files.length}
+          />
         </div>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">

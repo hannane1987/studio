@@ -7,13 +7,66 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Loader2, Download, Sparkles } from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
-import { performImageToPdfConversion } from "./conversion-form";
 import type { FileWithInstructions } from "@/lib/types";
+import { jsPDF } from "jspdf";
 
 interface PdfOptimizerProps {
     sourceImages: FileWithInstructions[];
     initialSize: number;
 }
+
+async function performImageToPdfConversion(files: FileWithInstructions[], quality: number = 100): Promise<Blob> {
+    const doc = new jsPDF();
+    const jpegQuality = quality / 100;
+    
+    for (let i = 0; i < files.length; i++) {
+        const fileInfo = files[i];
+        if (i > 0) {
+            doc.addPage();
+        }
+        
+        const img = new Image();
+        const objectUrl = fileInfo.objectUrl;
+        img.src = objectUrl;
+        
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+        });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Could not get canvas context');
+        ctx.drawImage(img, 0, 0);
+
+        const jpegDataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
+
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const pageAspectRatio = pageWidth / pageHeight;
+        const imageAspectRatio = img.width / img.height;
+
+        let imgWidth, imgHeight;
+
+        if (imageAspectRatio > pageAspectRatio) {
+            imgWidth = pageWidth;
+            imgHeight = pageWidth / imageAspectRatio;
+        } else {
+            imgHeight = pageHeight;
+            imgWidth = pageHeight * imageAspectRatio;
+        }
+        
+        const x = (pageWidth - imgWidth) / 2;
+        const y = (pageHeight - imgHeight) / 2;
+
+        doc.addImage(jpegDataUrl, 'JPEG', x, y, imgWidth, imgHeight, undefined, 'FAST');
+    }
+    
+    return doc.output('blob');
+}
+
 
 function formatBytes(bytes: number, decimals = 2) {
     if (bytes <= 0) return '0 Bytes';

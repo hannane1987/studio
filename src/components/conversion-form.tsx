@@ -1,15 +1,11 @@
 
 "use client";
 
-import { useState, useTransition, useCallback, useEffect, useMemo } from "react";
+import { useState, useTransition, useCallback, useEffect, useMemo, useRef } from "react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2, Sparkles, Wand2 } from "lucide-react";
-import * as pdfjsLib from 'pdfjs-dist';
-import { jsPDF } from "jspdf";
-import { readPsd, ColorMode } from 'ag-psd';
-import DxfParser from 'dxf-parser';
+import { Loader2, Sparkles, Wand2, XCircle } from "lucide-react";
 import { ImageUploader } from "@/components/image-uploader";
 import { ConversionResults } from "@/components/conversion-results";
 import { Button } from "@/components/ui/button";
@@ -29,15 +25,12 @@ import { Label } from "./ui/label";
 import { Slider } from "./ui/slider";
 import type { ImageConversionOptionsOutput, ConversionResult, ConversionFormValues as FormValues, Preset, FileWithInstructions } from "@/lib/types";
 import { conversionFormSchema as formSchema } from "@/lib/types";
-import heicConvert from 'heic-convert';
 import { PresetManager } from "./preset-manager";
 import { usePresets } from "@/hooks/use-presets";
 import { useDebounce } from "@/hooks/use-debounce";
 import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
-
-// Setup for pdf.js worker
-pdfjsLib.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
+import type { WorkerMessage, WorkerPayload } from "@/workers/conversion.worker";
 
 // Helper to format bytes
 function formatBytes(bytes: number) {
@@ -48,337 +41,17 @@ function formatBytes(bytes: number) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-// Image to PDF conversion function
-export async function performImageToPdfConversion(files: FileWithInstructions[], quality: number = 100): Promise<Blob> {
-    const doc = new jsPDF();
-    const jpegQuality = quality / 100;
-    
-    for (let i = 0; i < files.length; i++) {
-        const fileInfo = files[i];
-        if (i > 0) {
-            doc.addPage();
-        }
-        
-        const img = new Image();
-        const objectUrl = fileInfo.objectUrl;
-        img.src = objectUrl;
-        
-        await new Promise((resolve, reject) => {
-          img.onload = resolve;
-          img.onerror = reject;
-        });
-
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) throw new Error('Could not get canvas context');
-        ctx.drawImage(img, 0, 0);
-
-        // Force conversion to JPEG to apply quality setting
-        const jpegDataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
-
-        const pageWidth = doc.internal.pageSize.getWidth();
-        const pageHeight = doc.internal.pageSize.getHeight();
-        const pageAspectRatio = pageWidth / pageHeight;
-        const imageAspectRatio = img.width / img.height;
-
-        let imgWidth, imgHeight;
-
-        if (imageAspectRatio > pageAspectRatio) {
-            imgWidth = pageWidth;
-            imgHeight = pageWidth / imageAspectRatio;
-        } else {
-            imgHeight = pageHeight;
-            imgWidth = pageHeight * imageAspectRatio;
-        }
-        
-        const x = (pageWidth - imgWidth) / 2;
-        const y = (pageHeight - imgHeight) / 2;
-
-        doc.addImage(jpegDataUrl, 'JPEG', x, y, imgWidth, imgHeight, undefined, 'FAST');
-    }
-    
-    return doc.output('blob');
-}
-
-
-// PDF to Image conversion function
-async function performPdfConversion(
-  file: File,
-  outputFormat: string,
-  quality: number,
-  onPageConverted: (result: ConversionResult) => void
-): Promise<void> {
-    const fileReader = new FileReader();
-    return new Promise((resolve, reject) => {
-        fileReader.onload = async (e) => {
-            try {
-                if (!e.target?.result) return reject(new Error("Failed to read PDF file."));
-                
-                const typedArray = new Uint8Array(e.target.result as ArrayBuffer);
-                const pdf = await pdfjsLib.getDocument(typedArray).promise;
-                
-                for (let i = 1; i <= pdf.numPages; i++) {
-                    const page = await pdf.getPage(i);
-                    const viewport = page.getViewport({ scale: 2.0 }); // Use higher scale for better quality
-                    const canvas = document.createElement('canvas');
-                    canvas.width = viewport.width;
-                    canvas.height = viewport.height;
-                    const context = canvas.getContext('2d');
-                    if (!context) throw new Error("Could not get canvas context");
-
-                    await page.render({ canvasContext: context, viewport: viewport }).promise;
-                    
-                    const mimeType = `image/${outputFormat}`;
-                    const qualityArgument = ['png', 'gif'].includes(outputFormat) ? undefined : quality / 100;
-                    
-                    const blob = await new Promise<Blob | null>(res => canvas.toBlob(res, mimeType, qualityArgument));
-                    if (!blob) throw new Error(`Failed to convert page ${i} to blob.`);
-
-                    const originalFileName = file.name.replace(/\.pdf$/i, '');
-                    const newFileName = `${originalFileName}-page-${i}.${outputFormat.toLowerCase()}`;
-                    
-                    const result: ConversionResult = {
-                        fileName: newFileName,
-                        sourceType: 'pdf',
-                        originalPage: i,
-                        totalPages: pdf.numPages,
-                        convertedSize: blob.size,
-                        convertedUrl: URL.createObjectURL(blob),
-                        outputFormat: outputFormat.toUpperCase(),
-                    };
-                    onPageConverted(result); // Invoke callback for each page
-                }
-                resolve();
-            } catch (err) {
-                reject(err);
-            }
-        };
-        fileReader.onerror = reject;
-        fileReader.readAsArrayBuffer(file);
-    });
-}
-
-// PSD to Image conversion function
-async function performPsdConversion(file: File): Promise<HTMLCanvasElement> {
-  const buffer = await file.arrayBuffer();
-  const psdFile = readPsd(new Uint8Array(buffer));
-
-  if (!psdFile.canvas) {
-    if (psdFile.bitsPerChannel === 16) {
-      throw new Error("16-bit PSDs are not supported. Please save as 8-bit.");
-    }
-    if (psdFile.colorMode === ColorMode.CMYK) {
-      throw new Error("CMYK PSDs are not supported. Please convert to RGB mode.");
-    }
-    throw new Error("Failed to read PSD file. It may be an unsupported format.");
-  }
-  
-  return psdFile.canvas;
-}
-
-// DXF conversion function
-async function performDxfConversion(
-  svgData: string,
-  outputFormat: 'svg' | 'png',
-  quality: number,
-  resize?: { width?: number; height?: number }
-): Promise<Blob> {
-  if (outputFormat === 'svg') {
-    return new Blob([svgData], { type: 'image/svg+xml' });
-  }
-
-  // Convert SVG to PNG
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const svgBlob = new Blob([svgData], { type: 'image/svg+xml' });
-    const url = URL.createObjectURL(svgBlob);
-
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      let newWidth = img.width;
-      let newHeight = img.height;
-
-      if (resize && (resize.width || resize.height)) {
-        if (resize.width && resize.height) {
-          newWidth = resize.width;
-          newHeight = resize.height;
-        } else if (resize.width) {
-          newWidth = resize.width;
-          newHeight = img.height * (resize.width / img.width);
-        } else { // resize.height
-          newHeight = resize.height!;
-          newWidth = img.width * (resize.height! / img.height);
-        }
-      }
-      
-      canvas.width = newWidth;
-      canvas.height = newHeight;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        URL.revokeObjectURL(url);
-        return reject(new Error('Could not get canvas context'));
-      }
-      
-      ctx.drawImage(img, 0, 0, newWidth, newHeight);
-      URL.revokeObjectURL(url);
-
-      const qualityArgument = quality / 100;
-      canvas.toBlob(
-        (blob) => {
-          if (!blob) return reject(new Error('Canvas toBlob returned null for DXF conversion.'));
-          resolve(blob);
-        },
-        'image/png',
-        qualityArgument
-      );
-    };
-
-    img.onerror = (err) => {
-      URL.revokeObjectURL(url);
-      reject(new Error(`Failed to load SVG for DXF conversion: ${err}`));
-    };
-
-    img.src = url;
-  });
-}
-
-
-// Main conversion function moved to the client
-async function performConversion(
-    source: File | HTMLCanvasElement,
-    outputFormat: string,
-    quality: number,
-    resize?: { width?: number; height?: number }
-  ): Promise<Blob> {
-    
-    if (source instanceof File && (source.type === 'image/heic' || source.name.toLowerCase().endsWith('.heic'))) {
-      const formatMap = {
-        jpeg: 'JPEG',
-        png: 'PNG',
-        webp: 'WEBP',
-        gif: 'GIF',
-        avif: 'AVIF',
-        heic: 'HEIC'
-      } as const;
-
-      const targetFormat = formatMap[outputFormat as keyof typeof formatMap] || 'JPEG';
-      
-      const buffer = await source.arrayBuffer();
-      const resultBuffer = await heicConvert({
-        buffer: Buffer.from(buffer),
-        format: targetFormat,
-        quality: quality / 100
-      });
-
-      // heic-convert does not support resizing, so we must do it on a canvas
-      const mimeType = `image/${outputFormat}`;
-      const blob = new Blob([new Uint8Array(resultBuffer)], { type: mimeType });
-
-      if (!resize || (!resize.width && !resize.height)) {
-        return blob;
-      }
-      
-      const img = new Image();
-      const objectUrl = URL.createObjectURL(blob);
-      return new Promise((resolve, reject) => {
-        img.onload = () => {
-            const canvas = document.createElement('canvas');
-            const newWidth = resize.width || (img.width * (resize.height! / img.height));
-            const newHeight = resize.height || (img.height * (resize.width! / img.width));
-            canvas.width = newWidth;
-            canvas.height = newHeight;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return reject(new Error('Could not get canvas context'));
-            
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0, newWidth, newHeight);
-
-            const qualityArgument = ['png', 'gif'].includes(outputFormat) ? undefined : quality / 100;
-
-            canvas.toBlob(
-              (resizedBlob) => {
-                if (!resizedBlob) return reject(new Error('Canvas toBlob returned null'));
-                resolve(resizedBlob);
-                URL.revokeObjectURL(objectUrl);
-              },
-              mimeType,
-              qualityArgument
-            );
-        }
-        img.onerror = (err) => {
-          reject(err);
-          URL.revokeObjectURL(objectUrl);
-        }
-        img.src = objectUrl;
-      })
-    }
-    
-    return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => {
-            const canvas = document.createElement('canvas');
-            
-            let newWidth = img.width;
-            let newHeight = img.height;
-
-            if (resize && (resize.width || resize.height)) {
-              if (resize.width && resize.height) {
-                newWidth = resize.width;
-                newHeight = resize.height;
-              } else if (resize.width) {
-                newWidth = resize.width;
-                newHeight = img.height * (resize.width / img.width);
-              } else { // resize.height
-                newHeight = resize.height!;
-                newWidth = img.width * (resize.height! / img.height);
-              }
-            }
-            
-            canvas.width = newWidth;
-            canvas.height = newHeight;
-
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return reject(new Error('Could not get canvas context'));
-
-            // Clear the canvas to handle transparency correctly
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            
-            ctx.drawImage(img, 0, 0, newWidth, newHeight);
-            
-            const mimeType = `image/${outputFormat}`;
-            const qualityArgument = ['png', 'gif'].includes(outputFormat) ? undefined : quality / 100;
-  
-            canvas.toBlob(
-              (blob) => {
-                if (!blob) return reject(new Error('Canvas toBlob returned null'));
-                resolve(blob);
-              },
-              mimeType,
-              qualityArgument
-            );
-        };
-        img.onerror = (err) => reject(err);
-
-        if (source instanceof File) {
-          img.src = URL.createObjectURL(source);
-        } else { // It's a canvas
-          img.src = source.toDataURL();
-        }
-    });
-}
-
 
 export function ConversionForm() {
-  const [isPending, startTransition] = useTransition();
+  const [isProcessing, setIsProcessing] = useState(false);
   const [results, setResults] = useState<ConversionResult[]>([]);
   const { toast } = useToast();
   const { presets, addPreset, removePreset, isPresetLoading } = usePresets();
   const [totalEstimatedSize, setTotalEstimatedSize] = useState<number | null>(null);
   const [isEstimating, setIsEstimating] = useState(false);
-  const [pdfProgress, setPdfProgress] = useState<{current: number, total: number} | null>(null);
   const [conversionProgress, setConversionProgress] = useState<string | null>(null);
+  const workerRef = useRef<Worker | null>(null);
+
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -412,21 +85,19 @@ export function ConversionForm() {
 
   const outputFormats = useMemo(() => {
     let formats = ["jpeg", "png", "gif", "webp", "avif"];
-    // Can combine images into a PDF
     if (containsImages && !containsPdf && !containsPsd && !containsDxf) {
       formats.push("pdf");
     }
-    // Can export DXF as SVG
     if (containsDxf) {
-      formats.push("svg");
+        if (!formats.includes('svg')) formats.push("svg");
+        if (!formats.includes('png')) formats.push("png");
     }
     return formats;
   }, [containsImages, containsPdf, containsPsd, containsDxf]);
   
-  // Effect to reset format if it becomes invalid after file changes
   useEffect(() => {
     if (!outputFormats.includes(watchedFormat)) {
-      setValue("imageFormat", "jpeg"); // Reset to a safe default
+      setValue("imageFormat", "jpeg");
     }
   }, [outputFormats, watchedFormat, setValue]);
 
@@ -434,31 +105,66 @@ export function ConversionForm() {
     return ["jpeg", "webp", "avif", "gif", "pdf"].includes(watchedFormat) || (containsDxf && watchedFormat === 'png');
   }, [watchedFormat, containsDxf]);
 
-
-  // Effect to calculate estimated size for all image files
+  // Web Worker setup and cleanup
   useEffect(() => {
-    if (imageFilesToEstimate.length > 0 && !isPending && !['pdf', 'svg'].includes(debouncedFormat) && !containsPsd && !containsDxf) {
-      const estimateTotalSize = async () => {
-        setIsEstimating(true);
-        try {
-          const quality = showQualitySlider ? debouncedQuality[0] : 100;
-          
-          const sizePromises = imageFilesToEstimate.map(async (fileInfo) => {
-            const blob = await performConversion(fileInfo.file, debouncedFormat, quality);
-            return blob.size;
-          });
+    workerRef.current = new Worker(new URL('../workers/conversion.worker.ts', import.meta.url));
 
-          const sizes = await Promise.all(sizePromises);
-          const totalSize = sizes.reduce((acc, size) => acc + size, 0);
-          setTotalEstimatedSize(totalSize);
-
-        } catch (error) {
-          console.error("Total size estimation failed:", error);
-          setTotalEstimatedSize(null);
+    workerRef.current.onmessage = (event: MessageEvent<WorkerMessage>) => {
+        const { type, payload } = event.data;
+        
+        switch (type) {
+            case 'PROGRESS':
+                setConversionProgress(payload as string);
+                break;
+            case 'RESULT':
+                const result = payload as ConversionResult;
+                // Create a new URL for the blob as it can't be transferred from the worker
+                const newUrl = URL.createObjectURL((payload as any).blob);
+                setResults(prev => [...prev, { ...result, convertedUrl: newUrl }]);
+                break;
+            case 'DONE':
+                setIsProcessing(false);
+                setConversionProgress(null);
+                break;
+            case 'ERROR':
+                toast({
+                  variant: "destructive",
+                  title: "Conversion Failed",
+                  description: payload as string || "An unexpected error occurred in the worker.",
+                });
+                setIsProcessing(false);
+                setConversionProgress(null);
+                break;
+            case 'ESTIMATE':
+                setTotalEstimatedSize((payload as any).totalSize);
+                setIsEstimating(false);
+                break;
         }
-        setIsEstimating(false);
+    };
+    
+    // Terminate worker on component unmount
+    return () => {
+      if (workerRef.current) {
+        workerRef.current.terminate();
+      }
+    };
+  }, [toast]);
+
+
+  // Effect to calculate estimated size for all image files using the worker
+  useEffect(() => {
+    if (imageFilesToEstimate.length > 0 && !isProcessing && !['pdf', 'svg'].includes(debouncedFormat) && !containsPsd && !containsDxf) {
+      setIsEstimating(true);
+      const quality = showQualitySlider ? debouncedQuality[0] : 100;
+      
+      const payload: WorkerPayload = {
+          files: imageFilesToEstimate,
+          imageFormat: debouncedFormat,
+          quality
       };
-      estimateTotalSize();
+
+      workerRef.current?.postMessage({ type: 'ESTIMATE', payload });
+
     } else {
       setTotalEstimatedSize(null);
     }
@@ -466,20 +172,12 @@ export function ConversionForm() {
     debouncedQuality,
     debouncedFormat,
     imageFilesToEstimate,
-    isPending,
+    isProcessing,
     showQualitySlider,
     containsPsd,
     containsDxf
   ]);
 
-
-  // Effect to ensure pending state is reset after conversion completes or errors out.
-  useEffect(() => {
-    if (isPending && results.length > 0) {
-        // This seems redundant, but it's a safeguard.
-        // The transition should finish, but if it doesn't, this will help.
-    }
-  }, [results, isPending]);
 
   const handleReset = () => {
     setResults([]);
@@ -489,6 +187,19 @@ export function ConversionForm() {
       quality: [80],
       globalInstructions: "",
       overrideIndividual: false,
+    });
+  }
+
+  const handleCancel = () => {
+    if (workerRef.current) {
+        workerRef.current.terminate();
+        workerRef.current = new Worker(new URL('../workers/conversion.worker.ts', import.meta.url)); // Re-create for next use
+    }
+    setIsProcessing(false);
+    setConversionProgress(null);
+    toast({
+        title: "Conversion Cancelled",
+        description: "The conversion process has been stopped.",
     });
   }
 
@@ -511,7 +222,6 @@ export function ConversionForm() {
       settings: {
         imageFormat: currentSettings.imageFormat,
         quality: currentSettings.quality,
-        // We're not saving individual instructions in presets for now.
         additionalInstructions: currentSettings.globalInstructions || '', 
       }
     };
@@ -524,205 +234,27 @@ export function ConversionForm() {
 
   const onSubmit = (data: FormValues) => {
     setResults([]);
-    setPdfProgress(null);
-    setConversionProgress(null);
-    startTransition(async () => {
-      try {
-        if (data.imageFormat === 'pdf') {
-            setConversionProgress('Generating PDF...');
-            const imageFiles = data.files.filter(f => f.type.startsWith('image/') && !f.type.includes('dxf'));
-            if (imageFiles.length === 0) {
-                toast({ variant: "destructive", title: "No images to convert to PDF", description: "Please select at least one image file." });
-                return;
-            }
-            const pdfBlob = await performImageToPdfConversion(imageFiles, data.quality[0]);
-            setResults([{
-                fileName: 'converted-images.pdf',
-                sourceType: 'image',
-                convertedSize: pdfBlob.size,
-                convertedUrl: URL.createObjectURL(pdfBlob),
-                outputFormat: 'PDF',
-                sourceImages: imageFiles
-            }]);
-            setConversionProgress(null);
-            return;
-        }
+    setIsProcessing(true);
+    setConversionProgress("Starting conversion...");
 
-        const conversionPromises = data.files.map(async (fileInfo) => {
-          const file = fileInfo.file;
-          const globalOutputFormat = data.imageFormat;
+    // Can't transfer File objects with their methods, so we need to process them
+    const filesForWorker = data.files.map(f => ({
+        ...f,
+        file: f.file, // Pass the File object itself
+    }));
+    
+    const payload: WorkerPayload = {
+        ...data,
+        files: filesForWorker,
+        globalInstructions: data.globalInstructions,
+    };
 
-          // PDF to Image Conversion
-          if (file.type === 'application/pdf') {
-             if (globalOutputFormat === 'pdf' || globalOutputFormat === 'svg') {
-                toast({ variant: "destructive", title: "Invalid Conversion", description: `Cannot convert PDF to ${globalOutputFormat.toUpperCase()}. Please choose an image format.` });
-                return null;
-             }
-             await performPdfConversion(file, globalOutputFormat, data.quality[0], (result) => {
-                 setResults(prev => [...prev, result]);
-                 setPdfProgress({ current: result.originalPage!, total: result.totalPages! });
-             });
-             return; // Return void, results are handled by callback
-          }
-          
-          let sourceForConversion: File | HTMLCanvasElement | string = file;
-          
-          // PSD Conversion
-          if (['application/photoshop', 'image/vnd.adobe.photoshop'].includes(file.type)) {
-              if (globalOutputFormat === 'pdf' || globalOutputFormat === 'svg') {
-                toast({ variant: "destructive", title: "Invalid Conversion", description: `Cannot convert PSD to ${globalOutputFormat.toUpperCase()}.` });
-                return null;
-              }
-              try {
-                setConversionProgress(`Parsing ${file.name}...`);
-                sourceForConversion = await performPsdConversion(file);
-                logConversionEventAction({ feature: 'psd-conversion' });
-              } catch (e: any) {
-                toast({
-                  variant: "destructive",
-                  title: `PSD Error: ${file.name}`,
-                  description: e.message || "Could not process this PSD file.",
-                });
-                return null; // Skip this file
-              }
-          }
-          
-          let instructionToUse = fileInfo.individualInstructions;
-          if (data.globalInstructions) {
-            if (data.overrideIndividual) {
-              instructionToUse = data.globalInstructions;
-            } else {
-              instructionToUse = instructionToUse || data.globalInstructions;
-            }
-          }
-
-          let finalOptions: ImageConversionOptionsOutput | null = null;
-          if (instructionToUse && instructionToUse.trim().length > 2) {
-             const individualResult = await generateOptionsFromNaturalLanguage({
-                additionalInstructions: instructionToUse,
-             });
-             if (individualResult.success && individualResult.data) {
-                finalOptions = individualResult.data;
-             } else {
-                toast({
-                  variant: "default",
-                  title: "AI Instruction Unclear",
-                  description: `AI instruction for "${fileInfo.name}" was unclear, using global settings.`,
-                });
-             }
-          }
-
-          const resizeOptions = finalOptions?.resize;
-          
-          // DXF Conversion
-          if (file.type === 'image/vnd.dxf') {
-            const outputFormatForDxf = finalOptions?.format === 'png' ? 'png' : globalOutputFormat as 'svg' | 'png';
-            if (outputFormatForDxf !== 'svg' && outputFormatForDxf !== 'png') {
-                 toast({ variant: "default", title: "Skipping DXF", description: `DXF can only be converted to SVG or PNG, not ${outputFormatForDxf.toUpperCase()}.`});
-                 return null;
-            }
-
-            try {
-              setConversionProgress(`Converting ${file.name}...`);
-              const quality = showQualitySlider ? (finalOptions?.quality ?? data.quality[0]) : 100;
-              const svgData = fileInfo.svgPreview;
-              if (!svgData) throw new Error("SVG preview for DXF not found.");
-
-              const convertedBlob = await performDxfConversion(svgData, outputFormatForDxf, quality, resizeOptions);
-              const originalFileName = file.name.split('.').slice(0, -1).join('.');
-              const newFileName = `${originalFileName}.${outputFormatForDxf}`;
-
-              logConversionEventAction({ feature: 'dxf-conversion' });
-              
-              return {
-                fileName: newFileName,
-                sourceType: 'image',
-                originalSize: file.size,
-                originalUrl: fileInfo.objectUrl,
-                convertedSize: convertedBlob.size,
-                convertedUrl: URL.createObjectURL(convertedBlob),
-                outputFormat: outputFormatForDxf.toUpperCase(),
-              };
-            } catch (e: any) {
-                toast({
-                  variant: "destructive",
-                  title: `DXF Error: ${file.name}`,
-                  description: e.message || "Could not process this DXF file.",
-                });
-                return null;
-            }
-          }
-          
-          // If global format is SVG, skip non-DXF files
-          if (globalOutputFormat === 'svg') {
-              return null;
-          }
-
-          setConversionProgress(`Converting ${file.name}...`);
-
-          // Regular Image Conversion
-          const outputFormat = finalOptions?.format || globalOutputFormat;
-          const quality = showQualitySlider ? (finalOptions?.quality ?? data.quality[0]) : 100;
-          
-          const convertedBlob = await performConversion(sourceForConversion as File | HTMLCanvasElement, outputFormat, quality, resizeOptions);
-          
-          const originalFileName = file.name.split('.').slice(0, -1).join('.');
-          const newFileName = `${originalFileName}.${outputFormat.toLowerCase()}`;
-          
-          logConversionEventAction({
-            inputFormat: file.type,
-            outputFormat: outputFormat,
-            quality: quality,
-            fileSizeInput: file.size,
-            fileSizeOutput: convertedBlob.size,
-          });
-
-          return {
-            fileName: newFileName,
-            sourceType: 'image',
-            originalSize: file.size,
-            originalUrl: fileInfo.objectUrl,
-            convertedSize: convertedBlob.size,
-            convertedUrl: URL.createObjectURL(convertedBlob),
-            outputFormat: outputFormat.toUpperCase(),
-          };
-        });
-
-        // Filter out the void/null returns
-        const imageResults = (await Promise.all(conversionPromises)).filter(Boolean) as ConversionResult[];
-        
-        if (imageResults.length > 0) {
-            setResults(prev => [...prev, ...imageResults]);
-        }
-
-      } catch (error: any) {
-        console.error("Conversion failed:", error);
-        toast({
-          variant: "destructive",
-          title: "Conversion Failed",
-          description: error.message || "An unexpected conversion error occurred.",
-        });
-      } finally {
-        setPdfProgress(null);
-        setConversionProgress(null);
-      }
-    });
+    workerRef.current?.postMessage({ type: 'CONVERT', payload });
   };
-
-  const getButtonText = () => {
-    if (!isPending) return "Convert Now";
-    if (pdfProgress) {
-        return `Converting Page ${pdfProgress.current} of ${pdfProgress.total}...`
-    }
-    if (conversionProgress) {
-        return conversionProgress;
-    }
-    return "Converting...";
-  }
 
   return (
     <div className="w-full">
-      {results.length > 0 && !isPending ? (
+      {results.length > 0 && !isProcessing ? (
         <div className="mt-8 animate-in fade-in-50 duration-500">
            <h2 className="text-lg font-medium text-center mb-4">Conversion Complete!</h2>
           <ConversionResults results={results} onReset={handleReset} />
@@ -845,23 +377,28 @@ export function ConversionForm() {
             </div>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-4">
             <Button
               type="submit"
               className="w-full transition-all"
               size="lg"
-              disabled={isPending || watchedFiles.length === 0}
+              disabled={isProcessing || watchedFiles.length === 0}
               aria-label="Convert images"
             >
-              {isPending ? (
+              {isProcessing ? (
                 <>
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  {getButtonText()}
+                  {conversionProgress || "Processing..."}
                 </>
               ) : (
                 "Convert Now"
               )}
             </Button>
+            {isProcessing && (
+                <Button variant="destructive" size="icon" onClick={handleCancel} title="Cancel Conversion">
+                    <XCircle className="h-5 w-5" />
+                </Button>
+            )}
           </div>
         </form>
       )}

@@ -2,7 +2,7 @@
 "use client";
 
 import { useRef, useState, useCallback, useEffect } from "react";
-import { CloudUpload, X, GripVertical, Wand2 } from "lucide-react";
+import { CloudUpload, X, GripVertical, Wand2, AlertTriangle } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
@@ -38,6 +38,7 @@ const ALLOWED_FILE_TYPES = [
     "application/dxf",
 ];
 const formatBadges = ["JPEG", "PNG", "WebP", "GIF", "HEIC", "PDF", "PSD", "DXF"];
+const LARGE_FILE_THRESHOLD = 50 * 1024 * 1024; // 50MB
 
 function formatBytes(bytes: number) {
     if (bytes === 0) return '0 Bytes';
@@ -190,7 +191,6 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
   const getPreviewSrc = (fileType: string, objectUrl: string) => {
     if (fileType === 'application/pdf') return '/pdf-icon.png';
     if (['application/photoshop', 'image/vnd.adobe.photoshop'].includes(fileType)) return '/psd-icon.png';
-    // DXF files are pre-converted to a base64 SVG data URL.
     if (fileType === 'image/vnd.dxf') return objectUrl;
     return objectUrl;
   }
@@ -261,7 +261,15 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
                                                 />
                                                 <div className="flex-grow space-y-1">
                                                     <p className="text-sm font-medium leading-none truncate">{field.name}</p>
-                                                    <p className="text-xs text-muted-foreground">{formatBytes(field.size)}</p>
+                                                    <div className="flex items-center gap-2">
+                                                        <p className="text-xs text-muted-foreground">{formatBytes(field.size)}</p>
+                                                        {field.size > LARGE_FILE_THRESHOLD && (
+                                                            <div className="flex items-center gap-1 text-xs text-amber-600" title="Large file, conversion may be slow.">
+                                                                <AlertTriangle className="h-3 w-3"/>
+                                                                <span>Large File</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
                                                     {index === 0 ? (
                                                     <OnboardingTooltip
                                                         tooltipId="ai-instructions"

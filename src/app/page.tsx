@@ -52,9 +52,9 @@ export default function Home() {
         <h1 className="text-4xl md:text-6xl font-extrabold tracking-tighter text-foreground font-headline">
           RenameIT
         </h1>
-        <p className="max-w-2xl text-lg md:text-xl text-muted-foreground leading-tight font-sans">
+        <p className="max-w-3xl text-lg md:text-xl text-muted-foreground leading-tight font-sans">
           <ShieldCheck className="inline-block h-7 w-7 text-green-500 mr-2 animate-pulse-subtle" />
-          <span className="font-bold text-foreground text-xl md:text-2xl">100% Private.</span> Convert any image, any format — instantly, right in your browser.
+          <span className="font-bold text-foreground text-xl md:text-2xl">100% Private.</span> Convert Images & PDF Pages — Instantly & Privately.
         </p>
       </section>
 

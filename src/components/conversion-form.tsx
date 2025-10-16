@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useTransition, useCallback, useEffect } from "react";
+import { useState, useTransition, useCallback, useEffect, useMemo } from "react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -260,20 +260,38 @@ export function ConversionForm() {
   const watchedFiles = watch("files");
   const watchedQuality = watch("quality");
   const watchedFormat = watch("imageFormat");
-  const watchedFirstFile = watchedFiles[0];
+  const watchedFirstFile = watchedFiles.find(f => f.type !== 'application/pdf');
   
   const debouncedQuality = useDebounce(watchedQuality, 500);
   const debouncedFormat = useDebounce(watchedFormat, 500);
 
-  const showQualitySlider = ["jpeg", "webp", "avif", "gif", "heic"].includes(watchedFormat);
+  const containsPdf = useMemo(() => watchedFiles.some(file => file.type === 'application/pdf'), [watchedFiles]);
 
-  // Effect to calculate estimated size
+  // If a PDF is uploaded, filter out formats that are not valid image outputs
+  const outputFormats = useMemo(() => {
+    const allFormats = ["jpeg", "png", "gif", "webp", "avif", "heic"];
+    if (containsPdf) {
+      // PDF can only be converted to raster image formats, HEIC is not supported by canvas.
+      return allFormats.filter(f => f !== 'heic');
+    }
+    return allFormats;
+  }, [containsPdf]);
+  
+  // Effect to reset format if it becomes invalid after file changes
   useEffect(() => {
-    if (
-      watchedFirstFile &&
-      watchedFirstFile.type !== 'application/pdf' &&
-      !isPending
-    ) {
+    if (!outputFormats.includes(watchedFormat)) {
+      setValue("imageFormat", "jpeg"); // Reset to default if current format is no longer valid
+    }
+  }, [outputFormats, watchedFormat, setValue]);
+
+  const showQualitySlider = useMemo(() => {
+    return ["jpeg", "webp", "avif", "gif", "heic"].includes(watchedFormat)
+  }, [watchedFormat]);
+
+
+  // Effect to calculate estimated size for the first image file
+  useEffect(() => {
+    if (watchedFirstFile && !isPending) {
       const estimate = async () => {
         setIsEstimating(true);
         try {
@@ -446,12 +464,9 @@ export function ConversionForm() {
                             <SelectValue placeholder="Select format" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="jpeg">JPEG</SelectItem>
-                            <SelectItem value="png">PNG</SelectItem>
-                            <SelectItem value="gif">GIF</SelectItem>
-                            <SelectItem value="webp">WebP</SelectItem>
-                            <SelectItem value="avif">AVIF</SelectItem>
-                            <SelectItem value="heic">HEIC</SelectItem>
+                            {outputFormats.map((format) => (
+                              <SelectItem key={format} value={format}>{format.toUpperCase()}</SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                     )}
@@ -532,5 +547,3 @@ export function ConversionForm() {
     </div>
   );
 }
-
-    

@@ -57,11 +57,12 @@ export type ConversionFormValues = z.infer<typeof conversionFormSchema>;
 
 
 export const conversionEventSchema = z.object({
-  inputFormat: z.string(),
-  outputFormat: z.string(),
-  quality: z.number(),
-  fileSizeInput: z.number(),
-  fileSizeOutput: z.number(),
+  inputFormat: z.string().optional(),
+  outputFormat: z.string().optional(),
+  quality: z.number().optional(),
+  fileSizeInput: z.number().optional(),
+  fileSizeOutput: z.number().optional(),
+  feature: z.string().optional(), // For specific feature tracking like 'psd-conversion'
 });
 
 export const presetSchema = z.object({

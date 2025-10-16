@@ -576,6 +576,7 @@ export function ConversionForm() {
               try {
                 setConversionProgress(`Parsing ${file.name}...`);
                 sourceForConversion = await performPsdConversion(file);
+                logConversionEventAction({ feature: 'psd-conversion' });
               } catch (e: any) {
                 toast({
                   variant: "destructive",
@@ -631,6 +632,8 @@ export function ConversionForm() {
               const originalFileName = file.name.split('.').slice(0, -1).join('.');
               const newFileName = `${originalFileName}.${outputFormatForDxf}`;
 
+              logConversionEventAction({ feature: 'dxf-conversion' });
+              
               return {
                 fileName: newFileName,
                 sourceType: 'image',

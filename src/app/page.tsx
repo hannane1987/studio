@@ -2,6 +2,7 @@
 import { ConversionForm } from '@/components/conversion-form';
 import { Lock } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Badge } from '@/components/ui/badge';
 
 const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC", "PDF", "PSD", "DXF"];
 
@@ -29,10 +30,16 @@ const faqItems = [
 ];
 
 function FormatIcon({ format }: { format: string }) {
+  const isBeta = ['PSD', 'DXF'].includes(format);
   return (
     <div className="group relative flex flex-col items-center justify-center gap-1 animate-float">
-      <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-gray-200 bg-white/80 backdrop-blur-sm shadow-sm transition-all duration-300 group-hover:scale-110 group-hover:shadow-md group-hover:border-primary/50">
+      <div className="relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-gray-200 bg-white/80 backdrop-blur-sm shadow-sm transition-all duration-300 group-hover:scale-110 group-hover:shadow-md group-hover:border-primary/50">
         <span className="text-lg font-bold text-gray-600">{format}</span>
+        {isBeta && (
+          <Badge variant="default" className="absolute -top-2 -right-2 text-xs px-1.5 py-0.5 h-auto">
+            Beta
+          </Badge>
+        )}
       </div>
     </div>
   )

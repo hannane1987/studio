@@ -218,7 +218,7 @@ export function ConversionForm() {
     if (result.success && result.data) {
       setAiOptions(result.data);
       if (result.data.format) setValue("imageFormat", result.data.format);
-      // We no longer set quality from AI
+      if (result.data.quality) setValue("quality", [result.data.quality]);
     }
     setIsGeneratingOptions(false);
   }, [debouncedInstructions, setValue]);
@@ -271,7 +271,7 @@ export function ConversionForm() {
           const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
           
           const outputFormat = aiOptions?.format || data.imageFormat;
-          const quality = showQualitySlider ? data.quality[0] : 100;
+          const quality = showQualitySlider ? (aiOptions?.quality ? aiOptions.quality : data.quality[0]) : 100;
           
           const convertedBlob = await performConversion(file, outputFormat, quality, aiOptions?.resize);
           
@@ -391,7 +391,7 @@ export function ConversionForm() {
               <Label htmlFor="additionalInstructions">
                 <div className="flex items-center gap-2">
                   <Wand2 className="h-4 w-4" />
-                  <span>Or, tell the AI what you want (Format & Resize only)</span>
+                  <span>Or, tell the AI what you want</span>
                 </div>
               </Label>
               <Controller
@@ -400,7 +400,7 @@ export function ConversionForm() {
                 render={({ field }) => (
                   <Textarea
                     id="additionalInstructions"
-                    placeholder="e.g., make it a webp and resize to 500px wide"
+                    placeholder="e.g., make it a high quality webp and resize to 500px wide"
                     {...field}
                   />
                 )}
@@ -429,11 +429,12 @@ export function ConversionForm() {
                       <p className="font-medium text-foreground">AI Settings Applied:</p>
                       <ul className="list-disc list-inside text-muted-foreground space-y-1">
                         {aiOptions.format && <li>Format: <span className="font-semibold text-foreground">{aiOptions.format.toUpperCase()}</span></li>}
+                        {aiOptions.quality && <li>Quality: <span className="font-semibold text-foreground">{aiOptions.quality}%</span></li>}
                         {aiOptions.resize && (
                           <li>Resize: <span className="font-semibold text-foreground">{aiOptions.resize.width || 'auto'}px &times; {aiOptions.resize.height || 'auto'}px</span></li>
                         )}
-                         {!aiOptions.format && !aiOptions.resize && !aiOptions.targetFileSize && (
-                          <li>No format or resize settings were detected. Using manual settings.</li>
+                         {!aiOptions.format && !aiOptions.resize && !aiOptions.quality && !aiOptions.targetFileSize && (
+                          <li>No settings were detected. Using manual controls.</li>
                         )}
                       </ul>
                     </div>

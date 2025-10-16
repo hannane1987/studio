@@ -37,13 +37,6 @@ import { Switch } from "./ui/switch";
 // Setup for pdf.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
 
-// Helper to convert a dataURL to a File object
-async function dataUrlToFile(dataUrl: string, fileName: string): Promise<File> {
-    const res = await fetch(dataUrl);
-    const blob = await res.blob();
-    return new File([blob], fileName, { type: blob.type });
-}
-
 // Helper to format bytes
 function formatBytes(bytes: number) {
   if (bytes === 0) return '0 Bytes';
@@ -59,13 +52,13 @@ export async function performImageToPdfConversion(files: FileWithInstructions[],
     const jpegQuality = quality / 100;
     
     for (let i = 0; i < files.length; i++) {
-        const file = files[i];
+        const fileInfo = files[i];
         if (i > 0) {
             doc.addPage();
         }
         
         const img = new Image();
-        const objectUrl = file.dataUrl;
+        const objectUrl = fileInfo.objectUrl;
         img.src = objectUrl;
         
         await new Promise((resolve, reject) => {
@@ -358,8 +351,7 @@ export function ConversionForm() {
           const quality = showQualitySlider ? debouncedQuality[0] : 100;
           
           const sizePromises = imageFilesToEstimate.map(async (fileInfo) => {
-            const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
-            const blob = await performConversion(file, debouncedFormat, quality);
+            const blob = await performConversion(fileInfo.file, debouncedFormat, quality);
             return blob.size;
           });
 
@@ -455,7 +447,7 @@ export function ConversionForm() {
         }
 
         const conversionPromises = data.files.map(async (fileInfo) => {
-          const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
+          const file = fileInfo.file;
 
           // PDF Conversion
           if (file.type === 'application/pdf') {
@@ -514,7 +506,7 @@ export function ConversionForm() {
             fileName: newFileName,
             sourceType: 'image',
             originalSize: file.size,
-            originalUrl: fileInfo.dataUrl,
+            originalUrl: fileInfo.objectUrl,
             convertedSize: convertedBlob.size,
             convertedUrl: URL.createObjectURL(convertedBlob),
             outputFormat: outputFormat.toUpperCase(),
@@ -698,7 +690,3 @@ export function ConversionForm() {
     </div>
   );
 }
-
-    
-
-    

@@ -2,7 +2,7 @@
 "use client";
 
 import { useRef, useState, useCallback, useEffect } from "react";
-import { CloudUpload, X, GripVertical, Wand2, Pencil } from "lucide-react";
+import { CloudUpload, X, GripVertical, Wand2 } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
@@ -13,7 +13,6 @@ import type { Control, UseFieldArrayAppend, UseFieldArrayMove, UseFieldArrayRemo
 import type { ConversionFormValues, FileWithInstructions } from "@/lib/types";
 import { Input } from "./ui/input";
 import { OnboardingTooltip } from "./onboarding-tooltip";
-import { ImageEditorModal } from "./image-editor-modal";
 
 interface ImageUploaderProps {
   control: Control<ConversionFormValues>;
@@ -40,7 +39,6 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
-  const [editingFile, setEditingFile] = useState<{ index: number; file: FileWithInstructions } | null>(null);
 
   const handleFileChange = useCallback(
     (selectedFiles: FileList | null) => {
@@ -78,7 +76,8 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
         name: file.name, 
         size: file.size, 
         type: file.type, 
-        dataUrl: URL.createObjectURL(file),
+        objectUrl: URL.createObjectURL(file),
+        file: file,
         individualInstructions: "" 
       }));
 
@@ -113,7 +112,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
 
   const handleRemoveFile = (index: number) => {
     const fileToRemove = fields[index];
-    URL.revokeObjectURL(fileToRemove.dataUrl);
+    URL.revokeObjectURL(fileToRemove.objectUrl);
     remove(index);
   };
   
@@ -122,23 +121,9 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
     move(result.source.index, result.destination.index);
   };
 
-  const onSaveEdit = (newDaTaUrl: string) => {
-    if (editingFile) {
-        // Find the specific file in the `fields` array by its unique fileId
-        const fieldIndex = fields.findIndex(f => f.fileId === editingFile.file.fileId);
-        if (fieldIndex !== -1) {
-            // Revoke the old object URL to prevent memory leaks
-            URL.revokeObjectURL(fields[fieldIndex].dataUrl);
-            // Update the specific field's dataUrl
-            setValue(`files.${fieldIndex}.dataUrl`, newDaTaUrl, { shouldDirty: true });
-        }
-        setEditingFile(null); // Close the modal
-    }
-  };
-
   useEffect(() => {
     return () => {
-      fields.forEach((file: any) => URL.revokeObjectURL(file.dataUrl));
+      fields.forEach((file: any) => URL.revokeObjectURL(file.objectUrl));
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); 
@@ -157,14 +142,6 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
 
   return (
       <>
-        {editingFile && (
-            <ImageEditorModal
-                isOpen={!!editingFile}
-                onClose={() => setEditingFile(null)}
-                src={editingFile.file.dataUrl}
-                onSave={onSaveEdit}
-            />
-        )}
         <div
             className={cn(
             "relative flex flex-col items-center justify-center w-full transition-colors duration-300 border-2 border-dashed rounded-lg cursor-pointer",
@@ -221,7 +198,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
                                                     <GripVertical className="h-5 w-5" />
                                                 </div>
                                                 <Image
-                                                    src={field.type === 'application/pdf' ? '/pdf-icon.png' : field.dataUrl} // Use a placeholder for PDFs
+                                                    src={field.type === 'application/pdf' ? '/pdf-icon.png' : field.objectUrl} // Use a placeholder for PDFs
                                                     alt={field.name}
                                                     width={64}
                                                     height={64}
@@ -244,12 +221,6 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
                                                     instructionInput(index)
                                                     )}
                                                 </div>
-                                                {field.type !== 'application/pdf' && (
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => setEditingFile({ index, file: field })}>
-                                                        <Pencil className="h-4 w-4" />
-                                                        <span className="sr-only">Edit</span>
-                                                    </Button>
-                                                )}
                                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => handleRemoveFile(index)}>
                                                     <X className="h-4 w-4" />
                                                     <span className="sr-only">Remove</span>

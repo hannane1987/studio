@@ -19,12 +19,12 @@ export type ImageConversionOptionsOutput = z.infer<typeof ImageConversionOptions
 
 
 export const fileSchema = z.object({
-  id: z.string().optional(), // id is for dnd
   fileId: z.string(), // A more stable unique ID
   name: z.string(),
   size: z.number(),
   type: z.string(),
-  dataUrl: z.string(),
+  objectUrl: z.string(),
+  file: z.any(), // Holding the original File object
   individualInstructions: z.string().optional(),
 });
 export type FileWithInstructions = z.infer<typeof fileSchema>;

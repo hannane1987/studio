@@ -8,6 +8,7 @@ import { z } from "zod";
 import { Loader2, Sparkles, Wand2 } from "lucide-react";
 import * as pdfjsLib from 'pdfjs-dist';
 import { jsPDF } from "jspdf";
+import * as agPsd from 'ag-psd';
 import { ImageUploader } from "@/components/image-uploader";
 import { ConversionResults } from "@/components/conversion-results";
 import { Button } from "@/components/ui/button";
@@ -158,16 +159,33 @@ async function performPdfConversion(
     });
 }
 
+// PSD to Image conversion function
+async function performPsdConversion(file: File): Promise<HTMLCanvasElement> {
+  const buffer = await file.arrayBuffer();
+  const psdFile = agPsd.read(new Uint8Array(buffer));
+
+  if (!psdFile.canvas) {
+    if (psdFile.bitsPerChannel === 16) {
+      throw new Error("16-bit PSDs are not supported. Please save as 8-bit.");
+    }
+    if (psdFile.colorMode === agPsd.ColorMode.CMYK) {
+      throw new Error("CMYK PSDs are not supported. Please convert to RGB mode.");
+    }
+    throw new Error("Failed to read PSD file. It may be an unsupported format.");
+  }
+  
+  return psdFile.canvas;
+}
 
 // Main conversion function moved to the client
 async function performConversion(
-    file: File,
+    source: File | HTMLCanvasElement,
     outputFormat: string,
     quality: number,
     resize?: { width?: number; height?: number }
   ): Promise<Blob> {
     
-    if (file.type === 'image/heic' || file.name.toLowerCase().endsWith('.heic')) {
+    if (source instanceof File && (source.type === 'image/heic' || source.name.toLowerCase().endsWith('.heic'))) {
       const formatMap = {
         jpeg: 'JPEG',
         png: 'PNG',
@@ -179,7 +197,7 @@ async function performConversion(
 
       const targetFormat = formatMap[outputFormat as keyof typeof formatMap] || 'JPEG';
       
-      const buffer = await file.arrayBuffer();
+      const buffer = await source.arrayBuffer();
       const resultBuffer = await heicConvert({
         buffer: Buffer.from(buffer),
         format: targetFormat,
@@ -230,10 +248,8 @@ async function performConversion(
     }
     
     return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          const img = new Image();
-          img.onload = () => {
+        const img = new Image();
+        img.onload = () => {
             const canvas = document.createElement('canvas');
             
             let newWidth = img.width;
@@ -274,12 +290,14 @@ async function performConversion(
               mimeType,
               qualityArgument
             );
-          };
-          img.onerror = (err) => reject(err);
-          img.src = event.target?.result as string;
         };
-        reader.onerror = (err) => reject(err);
-        reader.readAsDataURL(file);
+        img.onerror = (err) => reject(err);
+
+        if (source instanceof File) {
+          img.src = URL.createObjectURL(source);
+        } else { // It's a canvas
+          img.src = source.toDataURL();
+        }
     });
 }
 
@@ -292,7 +310,7 @@ export function ConversionForm() {
   const [totalEstimatedSize, setTotalEstimatedSize] = useState<number | null>(null);
   const [isEstimating, setIsEstimating] = useState(false);
   const [pdfProgress, setPdfProgress] = useState<{current: number, total: number} | null>(null);
-
+  const [conversionProgress, setConversionProgress] = useState<string | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -314,21 +332,22 @@ export function ConversionForm() {
   const watchedFiles = watch("files");
   const watchedQuality = watch("quality");
   const watchedFormat = watch("imageFormat");
-  const imageFilesToEstimate = useMemo(() => watchedFiles.filter(f => f.type !== 'application/pdf'), [watchedFiles]);
+  const imageFilesToEstimate = useMemo(() => watchedFiles.filter(f => !['application/pdf', 'application/photoshop', 'image/vnd.adobe.photoshop'].includes(f.type)), [watchedFiles]);
 
   const debouncedQuality = useDebounce(watchedQuality, 500);
   const debouncedFormat = useDebounce(watchedFormat, 500);
 
   const containsPdf = useMemo(() => watchedFiles.some(file => file.type === 'application/pdf'), [watchedFiles]);
-  const containsImages = useMemo(() => watchedFiles.some(file => file.type !== 'application/pdf'), [watchedFiles]);
+  const containsPsd = useMemo(() => watchedFiles.some(file => ['application/photoshop', 'image/vnd.adobe.photoshop'].includes(file.type)), [watchedFiles]);
+  const containsImages = useMemo(() => watchedFiles.some(file => file.type.startsWith('image/')), [watchedFiles]);
 
   const outputFormats = useMemo(() => {
-    let formats = ["jpeg", "png", "gif", "webp", "avif", "heic"];
-    if (containsImages && !containsPdf) {
-      formats.push("pdf"); // Add PDF output only if there are images and no PDFs
+    let formats = ["jpeg", "png", "gif", "webp", "avif"];
+    if (containsImages && !containsPdf && !containsPsd) {
+      formats.push("pdf"); // Add PDF output only if there are images and no PDFs/PSDs
     }
     return formats;
-  }, [containsPdf, containsImages]);
+  }, [containsPdf, containsImages, containsPsd]);
   
   // Effect to reset format if it becomes invalid after file changes
   useEffect(() => {
@@ -338,13 +357,13 @@ export function ConversionForm() {
   }, [outputFormats, watchedFormat, setValue]);
 
   const showQualitySlider = useMemo(() => {
-    return ["jpeg", "webp", "avif", "gif", "heic"].includes(watchedFormat)
+    return ["jpeg", "webp", "avif", "gif"].includes(watchedFormat)
   }, [watchedFormat]);
 
 
   // Effect to calculate estimated size for all image files
   useEffect(() => {
-    if (imageFilesToEstimate.length > 0 && !isPending && watchedFormat !== 'pdf') {
+    if (imageFilesToEstimate.length > 0 && !isPending && watchedFormat !== 'pdf' && !containsPsd) {
       const estimateTotalSize = async () => {
         setIsEstimating(true);
         try {
@@ -375,7 +394,8 @@ export function ConversionForm() {
     imageFilesToEstimate,
     isPending,
     showQualitySlider,
-    watchedFormat
+    watchedFormat,
+    containsPsd
   ]);
 
 
@@ -431,18 +451,22 @@ export function ConversionForm() {
   const onSubmit = (data: FormValues) => {
     setResults([]);
     setPdfProgress(null);
+    setConversionProgress(null);
     startTransition(async () => {
       try {
         if (data.imageFormat === 'pdf') {
-            const pdfBlob = await performImageToPdfConversion(data.files, data.quality[0]);
+            setConversionProgress('Generating PDF...');
+            const imageFiles = data.files.filter(f => !['application/pdf', 'application/photoshop', 'image/vnd.adobe.photoshop'].includes(f.type));
+            const pdfBlob = await performImageToPdfConversion(imageFiles, data.quality[0]);
             setResults([{
                 fileName: 'converted-images.pdf',
                 sourceType: 'image',
                 convertedSize: pdfBlob.size,
                 convertedUrl: URL.createObjectURL(pdfBlob),
                 outputFormat: 'PDF',
-                sourceImages: data.files // Pass original files for potential re-compression
+                sourceImages: imageFiles
             }]);
+            setConversionProgress(null);
             return;
         }
 
@@ -457,7 +481,25 @@ export function ConversionForm() {
              });
              return; // Return void, results are handled by callback
           }
+          
+          let sourceForConversion: File | HTMLCanvasElement = file;
+          
+          // PSD Conversion
+          if (['application/photoshop', 'image/vnd.adobe.photoshop'].includes(file.type)) {
+              try {
+                setConversionProgress(`Parsing ${file.name}...`);
+                sourceForConversion = await performPsdConversion(file);
+              } catch (e: any) {
+                toast({
+                  variant: "destructive",
+                  title: `PSD Error: ${file.name}`,
+                  description: e.message || "Could not process this PSD file.",
+                });
+                return null; // Skip this file
+              }
+          }
 
+          setConversionProgress(`Converting ${file.name}...`);
           // Image Conversion
           let instructionToUse = fileInfo.individualInstructions;
 
@@ -489,7 +531,7 @@ export function ConversionForm() {
           const quality = showQualitySlider ? (finalOptions?.quality ?? data.quality[0]) : 100;
           const resizeOptions = finalOptions?.resize;
           
-          const convertedBlob = await performConversion(file, outputFormat, quality, resizeOptions);
+          const convertedBlob = await performConversion(sourceForConversion, outputFormat, quality, resizeOptions);
           
           const originalFileName = file.name.split('.').slice(0, -1).join('.');
           const newFileName = `${originalFileName}.${outputFormat.toLowerCase()}`;
@@ -530,6 +572,7 @@ export function ConversionForm() {
         });
       } finally {
         setPdfProgress(null);
+        setConversionProgress(null);
       }
     });
   };
@@ -538,6 +581,9 @@ export function ConversionForm() {
     if (!isPending) return "Convert Now";
     if (pdfProgress) {
         return `Converting Page ${pdfProgress.current} of ${pdfProgress.total}...`
+    }
+    if (conversionProgress) {
+        return conversionProgress;
     }
     return "Converting...";
   }

@@ -3,7 +3,7 @@ import { ConversionForm } from '@/components/conversion-form';
 import { Lock } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
-const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC", "PDF"];
+const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC", "PDF", "PSD"];
 
 const faqItems = [
   {
@@ -12,7 +12,7 @@ const faqItems = [
   },
   {
     question: "Which image formats can I convert?",
-    answer: "You can convert between JPEG, PNG, GIF, AVIF, WebP, and HEIC. You can also convert PDF pages to images. More formats are coming soon!"
+    answer: "You can convert between JPEG, PNG, GIF, AVIF, WebP, and HEIC. You can also convert PDF pages to images and import basic PSD files. More formats are coming soon!"
   },
   {
     question: "Does converting an image reduce quality?",
@@ -70,9 +70,12 @@ export default function Home() {
         </div>
       </section>
       
-      <section className="text-center mt-8">
+      <section className="text-center mt-8 space-y-2">
         <p className="text-sm text-muted-foreground">
           Files never leave your device. 100% browser privacy.
+        </p>
+        <p className="text-xs text-muted-foreground">
+          PSD support is experimental. Large files (&gt;100MB), CMYK, or 16-bit images may not work.
         </p>
       </section>
 

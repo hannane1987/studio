@@ -23,8 +23,18 @@ interface ImageUploaderProps {
   setValue: UseFormSetValue<ConversionFormValues>;
 }
 
-const ALLOWED_FILE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "application/pdf"];
-const formatBadges = ["JPEG", "PNG", "WebP", "GIF", "HEIC", "PDF"];
+const ALLOWED_FILE_TYPES = [
+    "image/jpeg", 
+    "image/png", 
+    "image/webp", 
+    "image/gif", 
+    "image/heic", 
+    "application/pdf",
+    "application/photoshop",
+    "image/vnd.adobe.photoshop", // Common PSD MIME types
+    "application/x-photoshop",
+];
+const formatBadges = ["JPEG", "PNG", "WebP", "GIF", "HEIC", "PDF", "PSD"];
 
 function formatBytes(bytes: number) {
     if (bytes === 0) return '0 Bytes';
@@ -53,9 +63,12 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
         
         // Handle inconsistent HEIC mime types
         if (fileType === 'image/heic' || fileType === 'image/heif' || fileName.endsWith('.heic') || fileName.endsWith('.heif')) {
-          // Create a new File object with a consistent type to avoid issues downstream
           const heicFile = new File([file], file.name, { type: 'image/heic' });
           newFiles.push(heicFile);
+        } else if (fileName.endsWith('.psd')) {
+            // Force a consistent MIME type for PSD files
+            const psdFile = new File([file], file.name, { type: 'application/photoshop' });
+            newFiles.push(psdFile);
         } else if (ALLOWED_FILE_TYPES.includes(fileType)) {
           newFiles.push(file);
         } else {
@@ -128,17 +141,27 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); 
 
-  const instructionInput = (index: number) => (
-    <div className="relative">
-      <Wand2 className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-      <Input
-        {...control.register(`files.${index}.individualInstructions`)}
-        placeholder="Individual AI instructions..."
-        className="pl-8 h-8 text-xs pr-8"
-        disabled={fields[index].type === 'application/pdf'} // Disable for PDFs
-      />
-    </div>
-  );
+  const instructionInput = (index: number) => {
+    const isPsdOrPdf = ['application/pdf', 'application/photoshop', 'image/vnd.adobe.photoshop'].includes(fields[index].type);
+    return (
+        <div className="relative">
+        <Wand2 className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+            {...control.register(`files.${index}.individualInstructions`)}
+            placeholder="Individual AI instructions..."
+            className="pl-8 h-8 text-xs pr-8"
+            disabled={isPsdOrPdf}
+            title={isPsdOrPdf ? "AI instructions are not available for PDF or PSD files." : "Individual AI instructions"}
+        />
+        </div>
+    );
+  };
+
+  const getPreviewSrc = (fileType: string, objectUrl: string) => {
+    if (fileType === 'application/pdf') return '/pdf-icon.png';
+    if (['application/photoshop', 'image/vnd.adobe.photoshop'].includes(fileType)) return '/psd-icon.png';
+    return objectUrl;
+  }
 
   return (
       <>
@@ -158,7 +181,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
             <input
             ref={fileInputRef}
             type="file"
-            accept={[...ALLOWED_FILE_TYPES, ".heic", ".heif"].join(",")}
+            accept={[...ALLOWED_FILE_TYPES, ".heic", ".heif", ".psd"].join(",")}
             multiple
             className="hidden"
             onChange={(e) => handleFileChange(e.target.files)}
@@ -198,7 +221,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
                                                     <GripVertical className="h-5 w-5" />
                                                 </div>
                                                 <Image
-                                                    src={field.type === 'application/pdf' ? '/pdf-icon.png' : field.objectUrl} // Use a placeholder for PDFs
+                                                    src={getPreviewSrc(field.type, field.objectUrl)}
                                                     alt={field.name}
                                                     width={64}
                                                     height={64}

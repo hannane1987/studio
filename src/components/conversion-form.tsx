@@ -97,8 +97,8 @@ async function performPdfConversion(
   file: File,
   outputFormat: string,
   quality: number,
-  onProgress: (page: number, total: number) => void
-): Promise<ConversionResult[]> {
+  onPageConverted: (result: ConversionResult) => void
+): Promise<void> {
     const fileReader = new FileReader();
     return new Promise((resolve, reject) => {
         fileReader.onload = async (e) => {
@@ -107,8 +107,7 @@ async function performPdfConversion(
                 
                 const typedArray = new Uint8Array(e.target.result as ArrayBuffer);
                 const pdf = await pdfjsLib.getDocument(typedArray).promise;
-                const results: ConversionResult[] = [];
-
+                
                 for (let i = 1; i <= pdf.numPages; i++) {
                     const page = await pdf.getPage(i);
                     const viewport = page.getViewport({ scale: 2.0 }); // Use higher scale for better quality
@@ -129,17 +128,18 @@ async function performPdfConversion(
                     const originalFileName = file.name.replace(/\.pdf$/i, '');
                     const newFileName = `${originalFileName}-page-${i}.${outputFormat.toLowerCase()}`;
                     
-                    results.push({
+                    const result: ConversionResult = {
                         fileName: newFileName,
                         sourceType: 'pdf',
                         originalPage: i,
+                        totalPages: pdf.numPages,
                         convertedSize: blob.size,
                         convertedUrl: URL.createObjectURL(blob),
                         outputFormat: outputFormat.toUpperCase(),
-                    });
-                    onProgress(i, pdf.numPages);
+                    };
+                    onPageConverted(result); // Invoke callback for each page
                 }
-                resolve(results);
+                resolve();
             } catch (err) {
                 reject(err);
             }
@@ -282,6 +282,8 @@ export function ConversionForm() {
   const { presets, addPreset, removePreset, isPresetLoading } = usePresets();
   const [estimatedSize, setEstimatedSize] = useState<number | null>(null);
   const [isEstimating, setIsEstimating] = useState(false);
+  const [pdfProgress, setPdfProgress] = useState<{current: number, total: number} | null>(null);
+
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -309,16 +311,15 @@ export function ConversionForm() {
   const debouncedFormat = useDebounce(watchedFormat, 500);
 
   const containsPdf = useMemo(() => watchedFiles.some(file => file.type === 'application/pdf'), [watchedFiles]);
+  const containsImages = useMemo(() => watchedFiles.some(file => file.type !== 'application/pdf'), [watchedFiles]);
 
-  // If a PDF is uploaded, filter out formats that are not valid image outputs
   const outputFormats = useMemo(() => {
-    const allFormats = ["jpeg", "png", "gif", "webp", "avif", "heic", "pdf"];
-    if (containsPdf) {
-      // PDF can only be converted to raster image formats, HEIC and PDF output not supported.
-      return allFormats.filter(f => f !== 'heic' && f !== 'pdf');
+    let formats = ["jpeg", "png", "gif", "webp", "avif", "heic"];
+    if (containsImages && !containsPdf) {
+      formats.push("pdf"); // Add PDF output only if there are images and no PDFs
     }
-    return allFormats;
-  }, [containsPdf]);
+    return formats;
+  }, [containsPdf, containsImages]);
   
   // Effect to reset format if it becomes invalid after file changes
   useEffect(() => {
@@ -405,6 +406,7 @@ export function ConversionForm() {
 
   const onSubmit = (data: FormValues) => {
     setResults([]);
+    setPdfProgress(null);
     startTransition(async () => {
       try {
         if (data.imageFormat === 'pdf') {
@@ -424,10 +426,11 @@ export function ConversionForm() {
 
           // PDF Conversion
           if (file.type === 'application/pdf') {
-             return performPdfConversion(file, data.imageFormat, data.quality[0], (page, total) => {
-                 console.log(`Converting page ${page} of ${total}`);
-                 // Here you could update a progress UI
+             await performPdfConversion(file, data.imageFormat, data.quality[0], (result) => {
+                 setResults(prev => [...prev, result]);
+                 setPdfProgress({ current: result.originalPage!, total: result.totalPages! });
              });
+             return; // Return void, results are handled by callback
           }
 
           // Image Conversion
@@ -479,9 +482,13 @@ export function ConversionForm() {
           };
         });
 
-        const allResults = await Promise.all(conversionPromises);
-        const flattenedResults = allResults.flat(); // Flatten because PDF returns an array
-        setResults(flattenedResults);
+        // Filter out the void returns from PDF processing
+        const imageResults = (await Promise.all(conversionPromises)).filter(Boolean) as ConversionResult[];
+        
+        // PDF results are already in state, just add image results
+        if (imageResults.length > 0) {
+            setResults(prev => [...prev, ...imageResults]);
+        }
 
       } catch (error: any) {
         console.error("Conversion failed:", error);
@@ -490,13 +497,23 @@ export function ConversionForm() {
           title: "Conversion Failed",
           description: error.message || "An unexpected conversion error occurred.",
         });
+      } finally {
+        setPdfProgress(null);
       }
     });
   };
 
+  const getButtonText = () => {
+    if (!isPending) return "Convert Now";
+    if (pdfProgress) {
+        return `Converting Page ${pdfProgress.current} of ${pdfProgress.total}...`
+    }
+    return "Converting...";
+  }
+
   return (
     <div className="w-full">
-      {results.length > 0 ? (
+      {results.length > 0 && !isPending ? (
         <div className="mt-8 animate-in fade-in-50 duration-500">
            <h2 className="text-lg font-medium text-center mb-4">Conversion Complete!</h2>
           <ConversionResults results={results} onReset={handleReset} />
@@ -612,7 +629,7 @@ export function ConversionForm() {
               {isPending ? (
                 <>
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  Converting...
+                  {getButtonText()}
                 </>
               ) : (
                 "Convert Now"
@@ -639,3 +656,5 @@ export function ConversionForm() {
     </div>
   );
 }
+
+    

@@ -24,6 +24,7 @@ export type ConversionResult = {
   originalSize?: number; // Optional for PDFs
   originalUrl?: string; // Optional for PDFs
   originalPage?: number; // Optional for images
+  totalPages?: number; // Optional for images
   convertedSize: number;
   convertedUrl: string;
   outputFormat: string;
@@ -70,3 +71,5 @@ export const presetSchema = z.object({
 });
 
 export type Preset = z.infer<typeof presetSchema>;
+
+    

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Image as ImageIcon } from 'lucide-react';
+import { UserNav } from './user-nav';
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -41,20 +42,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex flex-1 items-center justify-end space-x-4">
-          <Link
-              href="/history" // Assuming sign-in is handled on history page if not logged in
-              className={cn(
-                'hidden sm:block transition-colors hover:text-foreground/80 text-sm font-medium',
-                'text-foreground/60'
-              )}
-            >
-              Sign In
-          </Link>
-          <Button asChild>
-            <Link href="/">
-              Convert Now
-            </Link>
-          </Button>
+          <UserNav />
         </div>
       </div>
     </header>

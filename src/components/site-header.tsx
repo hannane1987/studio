@@ -4,19 +4,24 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
 import { Image as ImageIcon } from 'lucide-react';
 import { UserNav } from './user-nav';
+import { useUser } from '@/firebase';
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const { user } = useUser();
 
   const navItems = [
     { href: '/', label: 'Home' },
-    { href: '/learn', label: 'Learn' },
-    { href: '/prompts', label: 'Prompts' },
+    { href: '/blog', label: 'Blog' },
+    { href: '/prompts', label: 'AI Prompts' },
     { href: '/about', label: 'About' },
   ];
+
+  if (user) {
+    navItems.push({ href: '/history', label: 'History' });
+  }
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">

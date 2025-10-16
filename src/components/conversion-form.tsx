@@ -1,11 +1,11 @@
 
 "use client";
 
-import { useState, useTransition, useCallback } from "react";
+import { useState, useTransition, useCallback, useEffect } from "react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2 } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
 import * as pdfjsLib from 'pdfjs-dist';
 import { ImageUploader } from "@/components/image-uploader";
 import { ConversionResults } from "@/components/conversion-results";
@@ -29,6 +29,7 @@ import { conversionFormSchema as formSchema } from "@/lib/types";
 import heicConvert from 'heic-convert';
 import { PresetManager } from "./preset-manager";
 import { usePresets } from "@/hooks/use-presets";
+import { useDebounce } from "@/hooks/use-debounce";
 
 // Setup for pdf.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
@@ -39,6 +40,16 @@ async function dataUrlToFile(dataUrl: string, fileName: string): Promise<File> {
     const blob = await res.blob();
     return new File([blob], fileName, { type: blob.type });
 }
+
+// Helper to format bytes
+function formatBytes(bytes: number) {
+  if (bytes === 0) return '0 Bytes';
+  const k = 1024;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
 
 // PDF to Image conversion function
 async function performPdfConversion(
@@ -112,7 +123,8 @@ async function performConversion(
         png: 'PNG',
         webp: 'WEBP',
         gif: 'GIF',
-        avif: 'AVIF'
+        avif: 'AVIF',
+        heic: 'HEIC'
       } as const;
 
       const targetFormat = formatMap[outputFormat as keyof typeof formatMap] || 'JPEG';
@@ -227,6 +239,8 @@ export function ConversionForm() {
   const [results, setResults] = useState<ConversionResult[]>([]);
   const { toast } = useToast();
   const { presets, addPreset, removePreset, isPresetLoading } = usePresets();
+  const [estimatedSize, setEstimatedSize] = useState<number | null>(null);
+  const [isEstimating, setIsEstimating] = useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -246,8 +260,45 @@ export function ConversionForm() {
   const watchedFiles = watch("files");
   const watchedQuality = watch("quality");
   const watchedFormat = watch("imageFormat");
+  const watchedFirstFile = watchedFiles[0];
   
-  const showQualitySlider = ["jpeg", "webp", "avif", "gif"].includes(watchedFormat);
+  const debouncedQuality = useDebounce(watchedQuality, 500);
+  const debouncedFormat = useDebounce(watchedFormat, 500);
+
+  const showQualitySlider = ["jpeg", "webp", "avif", "gif", "heic"].includes(watchedFormat);
+
+  // Effect to calculate estimated size
+  useEffect(() => {
+    if (
+      watchedFirstFile &&
+      watchedFirstFile.type !== 'application/pdf' &&
+      !isPending
+    ) {
+      const estimate = async () => {
+        setIsEstimating(true);
+        try {
+          const file = await dataUrlToFile(watchedFirstFile.dataUrl, watchedFirstFile.name);
+          const quality = showQualitySlider ? debouncedQuality[0] : 100;
+          const blob = await performConversion(file, debouncedFormat, quality);
+          setEstimatedSize(blob.size);
+        } catch (error) {
+          console.error("Size estimation failed:", error);
+          setEstimatedSize(null);
+        }
+        setIsEstimating(false);
+      };
+      estimate();
+    } else {
+      setEstimatedSize(null);
+    }
+  }, [
+    debouncedQuality,
+    debouncedFormat,
+    watchedFirstFile,
+    isPending,
+    showQualitySlider
+  ]);
+
 
   const handleReset = () => {
     setResults([]);
@@ -400,6 +451,7 @@ export function ConversionForm() {
                             <SelectItem value="gif">GIF</SelectItem>
                             <SelectItem value="webp">WebP</SelectItem>
                             <SelectItem value="avif">AVIF</SelectItem>
+                            <SelectItem value="heic">HEIC</SelectItem>
                           </SelectContent>
                         </Select>
                     )}
@@ -460,8 +512,25 @@ export function ConversionForm() {
               onApplyPreset={applyPreset}
             />
           </div>
+          {(estimatedSize !== null || isEstimating) && (
+            <div className="mt-4 text-center text-sm text-muted-foreground animate-in fade-in-20">
+              {isEstimating ? (
+                <span className="flex items-center justify-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Estimating size...
+                </span>
+              ) : (
+                <span className="flex items-center justify-center gap-2">
+                  <Sparkles className="h-4 w-4 text-primary/80" />
+                  Estimated size for first image:{" "}
+                  <span className="font-semibold text-foreground">{formatBytes(estimatedSize!)}</span>
+                </span>
+              )}
+            </div>
+          )}
         </form>
       )}
     </div>
   );
 }
+
+    

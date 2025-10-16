@@ -569,15 +569,6 @@ export function ConversionForm() {
                 "Convert Now"
               )}
             </Button>
-            <PresetManager
-              isSaveButton
-              type="button"
-              presets={presets}
-              onSavePreset={onSavePreset}
-              onDeletePreset={removePreset}
-              isLoading={isPresetLoading}
-              onApplyPreset={applyPreset}
-            />
           </div>
           {(estimatedSize !== null || isEstimating) && (
             <div className="mt-4 text-center text-sm text-muted-foreground animate-in fade-in-20">

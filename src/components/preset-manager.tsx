@@ -31,7 +31,6 @@ interface PresetManagerProps {
   onSavePreset: (name: string) => void;
   onDeletePreset: (id: string) => void;
   isLoading: boolean;
-  isSaveButton?: boolean;
 }
 
 export function PresetManager({
@@ -40,7 +39,6 @@ export function PresetManager({
   onSavePreset,
   onDeletePreset,
   isLoading,
-  isSaveButton = false,
 }: PresetManagerProps) {
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
   const [isManageDialogOpen, setIsManageDialogOpen] = useState(false);
@@ -54,41 +52,8 @@ export function PresetManager({
     }
   };
 
-  if (isSaveButton) {
-     return (
-      <>
-        <Button type="button" variant="outline" size="lg" onClick={() => setIsSaveDialogOpen(true)}>
-            <Save className="h-5 w-5" />
-            <span className="sr-only">Save as Preset</span>
-        </Button>
-        
-        <Dialog open={isSaveDialogOpen} onOpenChange={setIsSaveDialogOpen}>
-            <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Save Preset</DialogTitle>
-                <DialogDescription>Save your current conversion settings for later use.</DialogDescription>
-            </DialogHeader>
-            <div className="space-y-2">
-                <Label htmlFor="preset-name">Preset Name</Label>
-                <Input
-                id="preset-name"
-                value={newPresetName}
-                onChange={(e) => setNewPresetName(e.target.value)}
-                placeholder="e.g., Web Thumbnail"
-                />
-            </div>
-            <DialogFooter>
-                <Button variant="outline" onClick={() => setIsSaveDialogOpen(false)}>Cancel</Button>
-                <Button onClick={handleSave}>Save</Button>
-            </DialogFooter>
-            </DialogContent>
-        </Dialog>
-      </>
-    );
-  }
-
   return (
-    <div>
+    <div className="flex gap-2">
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
             <Button variant="outline" className="w-full justify-between">
@@ -115,6 +80,34 @@ export function PresetManager({
             </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
+
+        <Button type="button" variant="outline" onClick={() => setIsSaveDialogOpen(true)}>
+            <Save className="h-4 w-4 mr-2" />
+            Save Preset
+        </Button>
+        
+        {/* Save Preset Dialog */}
+        <Dialog open={isSaveDialogOpen} onOpenChange={setIsSaveDialogOpen}>
+            <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Save Preset</DialogTitle>
+                <DialogDescription>Save your current conversion settings for later use.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+                <Label htmlFor="preset-name">Preset Name</Label>
+                <Input
+                id="preset-name"
+                value={newPresetName}
+                onChange={(e) => setNewPresetName(e.target.value)}
+                placeholder="e.g., Web Thumbnail"
+                />
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={() => setIsSaveDialogOpen(false)}>Cancel</Button>
+                <Button onClick={handleSave}>Save</Button>
+            </DialogFooter>
+            </DialogContent>
+        </Dialog>
 
         {/* Manage Presets Dialog */}
         <Dialog open={isManageDialogOpen} onOpenChange={setIsManageDialogOpen}>

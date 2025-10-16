@@ -5,7 +5,7 @@ import { useState, useTransition, useCallback, useEffect, useMemo } from "react"
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Sparkles, Wand2 } from "lucide-react";
 import * as pdfjsLib from 'pdfjs-dist';
 import { jsPDF } from "jspdf";
 import { ImageUploader } from "@/components/image-uploader";
@@ -31,6 +31,8 @@ import heicConvert from 'heic-convert';
 import { PresetManager } from "./preset-manager";
 import { usePresets } from "@/hooks/use-presets";
 import { useDebounce } from "@/hooks/use-debounce";
+import { Input } from "./ui/input";
+import { Switch } from "./ui/switch";
 
 // Setup for pdf.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
@@ -287,6 +289,8 @@ export function ConversionForm() {
       files: [],
       imageFormat: "jpeg",
       quality: [80],
+      globalInstructions: "",
+      overrideIndividual: false,
     },
   });
 
@@ -364,6 +368,8 @@ export function ConversionForm() {
       files: [],
       imageFormat: "jpeg",
       quality: [80],
+      globalInstructions: "",
+      overrideIndividual: false,
     });
   }
 
@@ -405,7 +411,7 @@ export function ConversionForm() {
             const pdfBlob = await performImageToPdfConversion(data.files);
             setResults([{
                 fileName: 'converted-images.pdf',
-                sourceType: 'image', // Tricky, but we'll call it this for now
+                sourceType: 'image',
                 convertedSize: pdfBlob.size,
                 convertedUrl: URL.createObjectURL(pdfBlob),
                 outputFormat: 'PDF',
@@ -425,10 +431,20 @@ export function ConversionForm() {
           }
 
           // Image Conversion
+          let instructionToUse = fileInfo.individualInstructions;
+
+          if (data.globalInstructions) {
+            if (data.overrideIndividual) {
+              instructionToUse = data.globalInstructions;
+            } else {
+              instructionToUse = instructionToUse || data.globalInstructions;
+            }
+          }
+
           let finalOptions: ImageConversionOptionsOutput | null = null;
-          if (fileInfo.individualInstructions && fileInfo.individualInstructions.trim().length > 2) {
+          if (instructionToUse && instructionToUse.trim().length > 2) {
              const individualResult = await generateOptionsFromNaturalLanguage({
-                additionalInstructions: fileInfo.individualInstructions,
+                additionalInstructions: instructionToUse,
              });
              if (individualResult.success && individualResult.data) {
                 finalOptions = individualResult.data;
@@ -495,6 +511,39 @@ export function ConversionForm() {
             move={move}
             setValue={setValue}
           />
+
+          {watchedFiles.length > 1 && (
+            <div className="space-y-4 rounded-lg border bg-muted/50 p-4">
+              <div className="space-y-2">
+                <Label htmlFor="globalInstructions">Global AI Instruction (Applies to all)</Label>
+                <div className="relative">
+                  <Wand2 className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="globalInstructions"
+                    {...form.register("globalInstructions")}
+                    placeholder='e.g., "resize to 1024px wide and set quality to 85"'
+                    className="pl-8"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Controller
+                    name="overrideIndividual"
+                    control={control}
+                    render={({ field }) => (
+                        <Switch
+                            id="overrideIndividual"
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                        />
+                    )}
+                />
+                <Label htmlFor="overrideIndividual" className="text-sm font-normal">
+                  Override individual file instructions
+                </Label>
+              </div>
+            </div>
+          )}
           
           <div className="space-y-6">
             <PresetManager

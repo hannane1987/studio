@@ -46,6 +46,8 @@ export const conversionFormSchema = z.object({
     .nonempty({ message: "Please upload at least one image or PDF." }),
   imageFormat: z.string().default("png"),
   quality: z.array(z.number()).default([80]),
+  globalInstructions: z.string().optional(),
+  overrideIndividual: z.boolean().default(false),
 });
 export type ConversionFormValues = z.infer<typeof conversionFormSchema>;
 

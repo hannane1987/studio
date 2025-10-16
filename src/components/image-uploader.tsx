@@ -13,6 +13,7 @@ import type { Control, UseFieldArrayAppend, UseFieldArrayMove, UseFieldArrayRemo
 import type { ConversionFormValues, FileWithInstructions } from "@/lib/types";
 import { Input } from "./ui/input";
 import { OnboardingTooltip } from "./onboarding-tooltip";
+import DxfParser from 'dxf-parser';
 
 interface ImageUploaderProps {
   control: Control<ConversionFormValues>;
@@ -33,8 +34,10 @@ const ALLOWED_FILE_TYPES = [
     "application/photoshop",
     "image/vnd.adobe.photoshop", // Common PSD MIME types
     "application/x-photoshop",
+    "image/vnd.dxf", // DXF MIME type
+    "application/dxf",
 ];
-const formatBadges = ["JPEG", "PNG", "WebP", "GIF", "HEIC", "PDF", "PSD"];
+const formatBadges = ["JPEG", "PNG", "WebP", "GIF", "HEIC", "PDF", "PSD", "DXF"];
 
 function formatBytes(bytes: number) {
     if (bytes === 0) return '0 Bytes';
@@ -51,30 +54,66 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
   const { toast } = useToast();
 
   const handleFileChange = useCallback(
-    (selectedFiles: FileList | null) => {
+    async (selectedFiles: FileList | null) => {
       if (!selectedFiles) return;
 
       const newFiles: File[] = [];
       const invalidFiles: string[] = [];
+      const fileInfosPromises: Promise<FileWithInstructions>[] = [];
 
-      Array.from(selectedFiles).forEach((file) => {
+      for (const file of Array.from(selectedFiles)) {
         const fileType = file.type.toLowerCase();
         const fileName = file.name.toLowerCase();
         
-        // Handle inconsistent HEIC mime types
-        if (fileType === 'image/heic' || fileType === 'image/heif' || fileName.endsWith('.heic') || fileName.endsWith('.heif')) {
-          const heicFile = new File([file], file.name, { type: 'image/heic' });
-          newFiles.push(heicFile);
+        let processedFile = file;
+        let finalType = file.type;
+
+        if (fileName.endsWith('.heic') || fileName.endsWith('.heif')) {
+            finalType = 'image/heic';
         } else if (fileName.endsWith('.psd')) {
-            // Force a consistent MIME type for PSD files
-            const psdFile = new File([file], file.name, { type: 'application/photoshop' });
-            newFiles.push(psdFile);
-        } else if (ALLOWED_FILE_TYPES.includes(fileType)) {
-          newFiles.push(file);
-        } else {
-          invalidFiles.push(file.name);
+            finalType = 'application/photoshop';
+        } else if (fileName.endsWith('.dxf')) {
+            finalType = 'image/vnd.dxf';
         }
-      });
+
+        if (ALLOWED_FILE_TYPES.some(type => finalType.startsWith(type) || fileName.endsWith('.dxf'))) {
+            processedFile = new File([file], file.name, { type: finalType });
+            
+            const fileInfoPromise = (async (): Promise<FileWithInstructions> => {
+                let svgPreview: string | undefined = undefined;
+                if (finalType === 'image/vnd.dxf') {
+                    try {
+                        const fileText = await file.text();
+                        const parser = new DxfParser();
+                        const dxf = parser.parseSync(fileText);
+                        if (!dxf) throw new Error("DXF parsing returned null");
+                        svgPreview = parser.toSVG(dxf);
+                    } catch (e: any) {
+                        toast({
+                          variant: "destructive",
+                          title: `DXF Parsing Error`,
+                          description: e.message || "Could not parse DXF file. It may contain unsupported entities.",
+                        });
+                        svgPreview = `<svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><text y="50" x="10" fill="red">DXF Error</text></svg>`;
+                    }
+                }
+                
+                return { 
+                    fileId: `${file.name}-${file.lastModified}-${file.size}-${Math.random()}`,
+                    name: file.name, 
+                    size: file.size, 
+                    type: finalType,
+                    objectUrl: svgPreview ? `data:image/svg+xml;base64,${btoa(svgPreview)}` : URL.createObjectURL(processedFile),
+                    svgPreview,
+                    file: processedFile,
+                    individualInstructions: "" 
+                };
+            })();
+            fileInfosPromises.push(fileInfoPromise);
+        } else {
+            invalidFiles.push(file.name);
+        }
+      }
       
       if (invalidFiles.length > 0) {
         toast({
@@ -84,16 +123,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
         });
       }
 
-      const fileInfos = newFiles.map(file => ({ 
-        fileId: `${file.name}-${file.lastModified}-${file.size}-${Math.random()}`, // Ensure unique ID
-        name: file.name, 
-        size: file.size, 
-        type: file.type, 
-        objectUrl: URL.createObjectURL(file),
-        file: file,
-        individualInstructions: "" 
-      }));
-
+      const fileInfos = await Promise.all(fileInfosPromises);
       append(fileInfos);
     },
     [append, toast]
@@ -142,7 +172,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
   }, []); 
 
   const instructionInput = (index: number) => {
-    const isPsdOrPdf = ['application/pdf', 'application/photoshop', 'image/vnd.adobe.photoshop'].includes(fields[index].type);
+    const isPsdOrPdfOrDxf = ['application/pdf', 'application/photoshop', 'image/vnd.adobe.photoshop', 'image/vnd.dxf'].includes(fields[index].type);
     return (
         <div className="relative">
         <Wand2 className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -150,8 +180,8 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
             {...control.register(`files.${index}.individualInstructions`)}
             placeholder="Individual AI instructions..."
             className="pl-8 h-8 text-xs pr-8"
-            disabled={isPsdOrPdf}
-            title={isPsdOrPdf ? "AI instructions are not available for PDF or PSD files." : "Individual AI instructions"}
+            disabled={isPsdOrPdfOrDxf}
+            title={isPsdOrPdfOrDxf ? "AI instructions are not available for PDF, PSD or DXF files." : "Individual AI instructions"}
         />
         </div>
     );
@@ -160,6 +190,8 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
   const getPreviewSrc = (fileType: string, objectUrl: string) => {
     if (fileType === 'application/pdf') return '/pdf-icon.png';
     if (['application/photoshop', 'image/vnd.adobe.photoshop'].includes(fileType)) return '/psd-icon.png';
+    // DXF files are pre-converted to a base64 SVG data URL.
+    if (fileType === 'image/vnd.dxf') return objectUrl;
     return objectUrl;
   }
 
@@ -181,7 +213,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
             <input
             ref={fileInputRef}
             type="file"
-            accept={[...ALLOWED_FILE_TYPES, ".heic", ".heif", ".psd"].join(",")}
+            accept={[...ALLOWED_FILE_TYPES, ".heic", ".heif", ".psd", ".dxf"].join(",")}
             multiple
             className="hidden"
             onChange={(e) => handleFileChange(e.target.files)}
@@ -225,7 +257,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
                                                     alt={field.name}
                                                     width={64}
                                                     height={64}
-                                                    className="w-16 h-16 object-cover rounded-md border"
+                                                    className="w-16 h-16 object-contain rounded-md border"
                                                 />
                                                 <div className="flex-grow space-y-1">
                                                     <p className="text-sm font-medium leading-none truncate">{field.name}</p>

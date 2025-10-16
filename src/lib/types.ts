@@ -26,6 +26,7 @@ export const fileSchema = z.object({
   objectUrl: z.string(),
   file: z.any(), // Holding the original File object
   individualInstructions: z.string().optional(),
+  svgPreview: z.string().optional(), // For DXF previews
 });
 export type FileWithInstructions = z.infer<typeof fileSchema>;
 

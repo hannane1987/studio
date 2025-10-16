@@ -10,6 +10,7 @@ import { saveAs } from 'file-saver';
 import type { ConversionResult } from "@/lib/types";
 import { Badge } from "./ui/badge";
 import { PdfOptimizer } from "./pdf-optimizer";
+import { cn } from "@/lib/utils";
 
 interface ConversionResultsProps {
   results: ConversionResult[];
@@ -148,7 +149,10 @@ export function ConversionResults({ results, onReset }: ConversionResultsProps) 
                   Convert More
               </Button>
         </div>
-      <div className="grid gap-6 grid-cols-1 md:grid-cols-2">
+      <div className={cn(
+        "grid gap-6",
+        results.length === 1 ? "grid-cols-1 max-w-md mx-auto" : "grid-cols-1 md:grid-cols-2"
+      )}>
         {results.map((result, index) => (
           <ResultCard key={index} result={result} />
         ))}

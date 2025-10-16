@@ -52,7 +52,7 @@ export function SiteHeader() {
           </Link>
           <Button asChild>
             <Link href="/">
-              <span className="mr-2">➡️</span> Convert Now
+              Convert Now
             </Link>
           </Button>
         </div>

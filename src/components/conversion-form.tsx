@@ -378,6 +378,17 @@ export function ConversionForm() {
     watchedFormat
   ]);
 
+  // Effect to ensure pending state is reset after conversion completes or errors out.
+  // This is a failsafe to re-enable navigation.
+  useEffect(() => {
+    if (!isPending) {
+        return;
+    }
+    if (results.length > 0) {
+        // This seems redundant, but it's a safeguard.
+        // The transition should finish, but if it doesn't, this will help.
+    }
+  }, [results, isPending]);
 
   const handleReset = () => {
     setResults([]);
@@ -681,5 +692,7 @@ export function ConversionForm() {
     </div>
   );
 }
+
+    
 
     

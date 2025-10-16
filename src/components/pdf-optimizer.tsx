@@ -24,10 +24,10 @@ function formatBytes(bytes: number, decimals = 2) {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 }
 
-export function PdfOptimizer({ sourceImages }: PdfOptimizerProps) {
+export function PdfOptimizer({ sourceImages, initialSize }: PdfOptimizerProps) {
     const [quality, setQuality] = useState([80]);
-    const [isOptimizing, setIsOptimizing] = useState(false);
-    const [optimizedSize, setOptimizedSize] = useState<number | null>(null);
+    const [isOptimizing, setIsOptimizing] = useState(true);
+    const [optimizedSize, setOptimizedSize] = useState<number | null>(initialSize);
     const [optimizedUrl, setOptimizedUrl] = useState<string | null>(null);
 
     const debouncedQuality = useDebounce(quality, 500);
@@ -36,6 +36,8 @@ export function PdfOptimizer({ sourceImages }: PdfOptimizerProps) {
         let urlToRevoke: string | null = null;
 
         const optimize = async () => {
+            if (!sourceImages || sourceImages.length === 0) return;
+            
             setIsOptimizing(true);
             try {
                 const optimizedBlob = await performImageToPdfConversion(sourceImages, debouncedQuality[0]);
@@ -63,10 +65,11 @@ export function PdfOptimizer({ sourceImages }: PdfOptimizerProps) {
         optimize();
 
         return () => {
-            if (optimizedUrl) {
+            if (optimizedUrl && !urlToRevoke) {
                 URL.revokeObjectURL(optimizedUrl);
             }
         };
+    // The dependency array is critical. It ensures this effect re-runs whenever the quality changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [debouncedQuality, sourceImages]);
 

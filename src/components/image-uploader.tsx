@@ -74,7 +74,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
       }
 
       const fileInfos = newFiles.map(file => ({ 
-        fileId: `${file.name}-${file.lastModified}-${file.size}`, // Create a reasonably unique ID
+        fileId: `${file.name}-${file.lastModified}-${file.size}-${Math.random()}`, // Ensure unique ID
         name: file.name, 
         size: file.size, 
         type: file.type, 

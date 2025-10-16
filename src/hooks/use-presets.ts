@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
 import { savePresetAction, deletePresetAction } from '@/lib/actions';
@@ -9,6 +9,18 @@ import type { Preset } from '@/lib/types';
 import type { WithId } from '@/firebase';
 
 const LOCAL_STORAGE_KEY = 'renameit-presets';
+
+const defaultPresets: WithId<Preset>[] = [
+  {
+    id: 'default-web-optimized',
+    name: 'Web Optimized',
+    settings: {
+      imageFormat: 'webp',
+      quality: [75],
+      additionalInstructions: 'convert to webp and set quality to 75',
+    }
+  }
+];
 
 export function usePresets() {
   const { user } = useUser();
@@ -38,7 +50,14 @@ export function usePresets() {
 
   const { data: firestorePresets, isLoading: isFirestoreLoading } = useCollection<Preset>(presetsQuery);
 
-  const presets = user ? firestorePresets : localPresets;
+  const presets = useMemo(() => {
+    const userPresets = user ? firestorePresets : localPresets;
+    // Combine default presets with user presets, ensuring no duplicates if a user saved a default one
+    const combined = [...defaultPresets, ...(userPresets || [])];
+    const uniquePresets = Array.from(new Map(combined.map(p => [p.name, p])).values());
+    return uniquePresets;
+  }, [user, firestorePresets, localPresets]);
+  
   const isLoading = user ? isFirestoreLoading : false;
 
   const addPreset = useCallback(async (newPreset: Preset) => {
@@ -56,6 +75,10 @@ export function usePresets() {
   }, [user, localPresets]);
 
   const removePreset = useCallback(async (presetId: string) => {
+    if (defaultPresets.some(p => p.id === presetId)) {
+        console.warn("Cannot delete a default preset.");
+        return;
+    }
     if (user) {
       // Authenticated: Delete from Firestore
       await deletePresetAction(presetId);

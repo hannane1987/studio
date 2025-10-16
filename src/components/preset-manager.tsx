@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ChevronDown, Save, Trash2, Settings, Loader2 } from 'lucide-react';
+import { ChevronDown, Save, Trash2, Settings, Loader2, Star } from 'lucide-react';
 import type { Preset } from '@/lib/types';
 import { WithId } from '@/firebase';
 import { OnboardingTooltip } from './onboarding-tooltip';
@@ -52,6 +52,9 @@ export function PresetManager({
       setIsSaveDialogOpen(false);
     }
   };
+  
+  const defaultPresets = presets?.filter(p => p.id.startsWith('default-'));
+  const userPresets = presets?.filter(p => !p.id.startsWith('default-'));
 
   return (
     <div className="flex gap-2">
@@ -63,10 +66,23 @@ export function PresetManager({
             </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-64">
-            <DropdownMenuLabel>Your Presets</DropdownMenuLabel>
+            <DropdownMenuLabel>Default Presets</DropdownMenuLabel>
+            {defaultPresets && defaultPresets.length > 0 ? (
+                defaultPresets.map((preset) => (
+                    <DropdownMenuItem key={preset.id} onClick={() => onApplyPreset(preset)}>
+                        <Star className="mr-2 h-4 w-4 text-yellow-400" />
+                        {preset.name}
+                    </DropdownMenuItem>
+                ))
+            ) : (
+                <DropdownMenuItem disabled>None</DropdownMenuItem>
+            )}
+
             <DropdownMenuSeparator />
-            {presets && presets.length > 0 ? (
-                presets.map((preset) => (
+
+            <DropdownMenuLabel>Your Presets</DropdownMenuLabel>
+            {userPresets && userPresets.length > 0 ? (
+                userPresets.map((preset) => (
                 <DropdownMenuItem key={preset.id} onClick={() => onApplyPreset(preset)}>
                     {preset.name}
                 </DropdownMenuItem>
@@ -125,8 +141,8 @@ export function PresetManager({
                 <DialogTitle>Manage Your Presets</DialogTitle>
             </DialogHeader>
             <div className="space-y-2 max-h-60 overflow-y-auto">
-                {presets && presets.length > 0 ? (
-                presets.map((preset) => (
+                {userPresets && userPresets.length > 0 ? (
+                userPresets.map((preset) => (
                     <div key={preset.id} className="flex items-center justify-between p-2 rounded-md hover:bg-muted">
                     <span className="text-sm font-medium">{preset.name}</span>
                     <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onDeletePreset(preset.id)}>

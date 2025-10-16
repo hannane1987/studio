@@ -296,7 +296,7 @@ export function ConversionForm() {
   const [results, setResults] = useState<ConversionResult[]>([]);
   const { toast } = useToast();
   const { presets, addPreset, removePreset, isPresetLoading } = usePresets();
-  const [estimatedSize, setEstimatedSize] = useState<number | null>(null);
+  const [totalEstimatedSize, setTotalEstimatedSize] = useState<number | null>(null);
   const [isEstimating, setIsEstimating] = useState(false);
   const [pdfProgress, setPdfProgress] = useState<{current: number, total: number} | null>(null);
 
@@ -321,8 +321,8 @@ export function ConversionForm() {
   const watchedFiles = watch("files");
   const watchedQuality = watch("quality");
   const watchedFormat = watch("imageFormat");
-  const watchedFirstFile = watchedFiles.find(f => f.type !== 'application/pdf');
-  
+  const imageFilesToEstimate = useMemo(() => watchedFiles.filter(f => f.type !== 'application/pdf'), [watchedFiles]);
+
   const debouncedQuality = useDebounce(watchedQuality, 500);
   const debouncedFormat = useDebounce(watchedFormat, 500);
 
@@ -349,42 +349,47 @@ export function ConversionForm() {
   }, [watchedFormat]);
 
 
-  // Effect to calculate estimated size for the first image file
+  // Effect to calculate estimated size for all image files
   useEffect(() => {
-    if (watchedFirstFile && !isPending && watchedFormat !== 'pdf') {
-      const estimate = async () => {
+    if (imageFilesToEstimate.length > 0 && !isPending && watchedFormat !== 'pdf') {
+      const estimateTotalSize = async () => {
         setIsEstimating(true);
         try {
-          const file = await dataUrlToFile(watchedFirstFile.dataUrl, watchedFirstFile.name);
           const quality = showQualitySlider ? debouncedQuality[0] : 100;
-          const blob = await performConversion(file, debouncedFormat, quality);
-          setEstimatedSize(blob.size);
+          
+          const sizePromises = imageFilesToEstimate.map(async (fileInfo) => {
+            const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
+            const blob = await performConversion(file, debouncedFormat, quality);
+            return blob.size;
+          });
+
+          const sizes = await Promise.all(sizePromises);
+          const totalSize = sizes.reduce((acc, size) => acc + size, 0);
+          setTotalEstimatedSize(totalSize);
+
         } catch (error) {
-          console.error("Size estimation failed:", error);
-          setEstimatedSize(null);
+          console.error("Total size estimation failed:", error);
+          setTotalEstimatedSize(null);
         }
         setIsEstimating(false);
       };
-      estimate();
+      estimateTotalSize();
     } else {
-      setEstimatedSize(null);
+      setTotalEstimatedSize(null);
     }
   }, [
     debouncedQuality,
     debouncedFormat,
-    watchedFirstFile,
+    imageFilesToEstimate,
     isPending,
     showQualitySlider,
     watchedFormat
   ]);
 
+
   // Effect to ensure pending state is reset after conversion completes or errors out.
-  // This is a failsafe to re-enable navigation.
   useEffect(() => {
-    if (!isPending) {
-        return;
-    }
-    if (results.length > 0) {
+    if (isPending && results.length > 0) {
         // This seems redundant, but it's a safeguard.
         // The transition should finish, but if it doesn't, this will help.
     }
@@ -405,7 +410,7 @@ export function ConversionForm() {
     setValue("imageFormat", preset.settings.imageFormat);
     setValue("quality", preset.settings.quality);
     if(preset.settings.additionalInstructions) {
-        // This is tricky, we'll skip applying AI instructions from presets for now
+        setValue("globalInstructions", preset.settings.additionalInstructions, { shouldDirty: true });
     }
     toast({
       title: "Preset Applied",
@@ -421,7 +426,7 @@ export function ConversionForm() {
         imageFormat: currentSettings.imageFormat,
         quality: currentSettings.quality,
         // We're not saving individual instructions in presets for now.
-        additionalInstructions: '', 
+        additionalInstructions: currentSettings.globalInstructions || '', 
       }
     };
     addPreset(newPreset);
@@ -654,6 +659,22 @@ export function ConversionForm() {
             </div>
           </div>
           
+          {(totalEstimatedSize !== null || isEstimating) && (
+            <div className="mt-4 text-center text-sm text-muted-foreground animate-in fade-in-20">
+              {isEstimating ? (
+                <span className="flex items-center justify-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Estimating total size...
+                </span>
+              ) : (
+                <span className="flex items-center justify-center gap-2">
+                  <Sparkles className="h-4 w-4 text-primary/80" />
+                  Total estimated output size:{" "}
+                  <span className="font-semibold text-foreground">{formatBytes(totalEstimatedSize!)}</span>
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center gap-2">
             <Button
               type="submit"
@@ -672,21 +693,6 @@ export function ConversionForm() {
               )}
             </Button>
           </div>
-          {(estimatedSize !== null || isEstimating) && (
-            <div className="mt-4 text-center text-sm text-muted-foreground animate-in fade-in-20">
-              {isEstimating ? (
-                <span className="flex items-center justify-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Estimating size...
-                </span>
-              ) : (
-                <span className="flex items-center justify-center gap-2">
-                  <Sparkles className="h-4 w-4 text-primary/80" />
-                  Estimated size for first image:{" "}
-                  <span className="font-semibold text-foreground">{formatBytes(estimatedSize!)}</span>
-                </span>
-              )}
-            </div>
-          )}
         </form>
       )}
     </div>

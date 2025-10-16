@@ -68,7 +68,7 @@ export const presetSchema = z.object({
   settings: z.object({
     imageFormat: z.string(),
     quality: z.array(z.number()),
-    additionalInstructions: z.string().optional(),
+    additionalInstructions: z.string(),
   }),
 });
 

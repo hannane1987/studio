@@ -2,16 +2,17 @@
 "use client";
 
 import { useRef, useState, useCallback, useEffect } from "react";
-import { CloudUpload, X, GripVertical, Wand2 } from "lucide-react";
+import { CloudUpload, X, GripVertical, Wand2, Copy } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
-import type { Control, UseFieldArrayAppend, UseFieldArrayMove, UseFieldArrayRemove } from "react-hook-form";
+import type { Control, UseFieldArrayAppend, UseFieldArrayMove, UseFieldArrayRemove, UseFormSetValue } from "react-hook-form";
 import type { ConversionFormValues, FileWithInstructions } from "@/lib/types";
 import { Input } from "./ui/input";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 
 interface ImageUploaderProps {
   control: Control<ConversionFormValues>;
@@ -19,6 +20,7 @@ interface ImageUploaderProps {
   append: UseFieldArrayAppend<ConversionFormValues, "files">;
   remove: UseFieldArrayRemove;
   move: UseFieldArrayMove;
+  setValue: UseFormSetValue<ConversionFormValues>;
 }
 
 const ALLOWED_FILE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/gif"];
@@ -33,7 +35,7 @@ function formatBytes(bytes: number) {
 }
 
 
-export function ImageUploader({ control, fields, append, remove, move }: ImageUploaderProps) {
+export function ImageUploader({ control, fields, append, remove, move, setValue }: ImageUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -109,6 +111,18 @@ export function ImageUploader({ control, fields, append, remove, move }: ImageUp
     move(result.source.index, result.destination.index);
   };
 
+  const handleApplyToAll = (instruction: string) => {
+    fields.forEach((field, index) => {
+      if (!field.individualInstructions) {
+        setValue(`files.${index}.individualInstructions`, instruction);
+      }
+    });
+    toast({
+      title: "Instructions Applied",
+      description: "Applied to all other images without custom instructions.",
+    });
+  };
+
 
   useEffect(() => {
     return () => {
@@ -117,7 +131,7 @@ export function ImageUploader({ control, fields, append, remove, move }: ImageUp
   }, []); 
 
   return (
-    <div>
+    <TooltipProvider>
       <div
         className={cn(
           "relative flex flex-col items-center justify-center w-full transition-colors duration-300 border-2 border-dashed rounded-lg cursor-pointer",
@@ -188,8 +202,25 @@ export function ImageUploader({ control, fields, append, remove, move }: ImageUp
                                                    <Input
                                                       {...control.register(`files.${index}.individualInstructions`)}
                                                       placeholder="Individual AI instructions..."
-                                                      className="pl-8 h-8 text-xs"
+                                                      className="pl-8 h-8 text-xs pr-8"
                                                     />
+                                                    {index === 0 && fields.length > 1 && (
+                                                      <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <Button 
+                                                              type="button" 
+                                                              variant="ghost"
+                                                              size="icon"
+                                                              className="absolute right-0 top-1/2 -translate-y-1/2 h-8 w-8"
+                                                              onClick={() => handleApplyToAll(field.individualInstructions || '')}>
+                                                                <Copy className="h-4 w-4" />
+                                                            </Button>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>
+                                                          <p>Apply to all other empty fields</p>
+                                                        </TooltipContent>
+                                                      </Tooltip>
+                                                    )}
                                                 </div>
                                             </div>
                                             <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => handleRemoveFile(index)}>
@@ -221,6 +252,8 @@ export function ImageUploader({ control, fields, append, remove, move }: ImageUp
           </div>
         )}
       </div>
-    </div>
+    </TooltipProvider>
   );
 }
+
+    

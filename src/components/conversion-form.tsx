@@ -6,10 +6,7 @@ import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
-  Wand2,
   Loader2,
-  AlertCircle,
-  Save,
 } from "lucide-react";
 import { ImageUploader } from "@/components/image-uploader";
 import { ConversionResults } from "@/components/conversion-results";
@@ -21,20 +18,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { useDebounce } from "@/hooks/use-debounce";
 import {
   generateOptionsFromNaturalLanguage,
   logConversionEventAction
 } from "@/lib/actions";
-import { Card, CardContent } from "./ui/card";
 import { Label } from "./ui/label";
 import { Slider } from "./ui/slider";
 import type { ImageConversionOptionsOutput, ConversionResult, ConversionFormValues as FormValues, Preset, FileWithInstructions } from "@/lib/types";
 import { conversionFormSchema as formSchema } from "@/lib/types";
 import heicConvert from 'heic-convert';
-import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { PresetManager } from "./preset-manager";
 import { usePresets } from "@/hooks/use-presets";
 
@@ -45,15 +38,6 @@ async function dataUrlToFile(dataUrl: string, fileName: string): Promise<File> {
     const blob = await res.blob();
     return new File([blob], fileName, { type: blob.type });
 }
-
-function formatBytes(bytes: number, decimals = 2) {
-    if (!bytes || bytes <= 0) return '0 Bytes';
-    const k = 1024;
-    const dm = decimals < 0 ? 0 : decimals;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
-  }
 
 // Main conversion function moved to the client
 async function performConversion(
@@ -183,9 +167,6 @@ export function ConversionForm() {
   const [isPending, startTransition] = useTransition();
   const [results, setResults] = useState<ConversionResult[]>([]);
   const { toast } = useToast();
-
-  const [globalAiOptions, setGlobalAiOptions] = useState<ImageConversionOptionsOutput | null>(null);
-  const [isGeneratingGlobalOptions, setIsGeneratingGlobalOptions] = useState(false);
   const { presets, addPreset, removePreset, isPresetLoading } = usePresets();
 
   const form = useForm<FormValues>({
@@ -205,38 +186,13 @@ export function ConversionForm() {
   });
 
   const watchedFiles = watch("files");
-  const watchedInstructions = watch("additionalInstructions");
   const watchedQuality = watch("quality");
   const watchedFormat = watch("imageFormat");
-  const debouncedGlobalInstructions = useDebounce(watchedInstructions, 750);
   
   const showQualitySlider = ["jpeg", "webp", "avif", "gif"].includes(watchedFormat);
 
-  const handleGenerateGlobalOptions = useCallback(async () => {
-    if (!debouncedGlobalInstructions || debouncedGlobalInstructions.trim().length < 5) {
-      setGlobalAiOptions(null);
-      return;
-    }
-    setIsGeneratingGlobalOptions(true);
-    const result = await generateOptionsFromNaturalLanguage({
-      additionalInstructions: debouncedGlobalInstructions,
-    });
-    if (result.success && result.data) {
-      setGlobalAiOptions(result.data);
-      if (result.data.format) setValue("imageFormat", result.data.format);
-      if (result.data.quality) setValue("quality", [result.data.quality]);
-    }
-    setIsGeneratingGlobalOptions(false);
-  }, [debouncedGlobalInstructions, setValue]);
-
-  useEffect(() => {
-    handleGenerateGlobalOptions();
-  }, [handleGenerateGlobalOptions]);
-
-
   const handleReset = () => {
     setResults([]);
-    setGlobalAiOptions(null);
     reset({
       files: [],
       imageFormat: "jpeg",
@@ -248,12 +204,17 @@ export function ConversionForm() {
   const applyPreset = useCallback((preset: Preset) => {
     setValue("imageFormat", preset.settings.imageFormat);
     setValue("quality", preset.settings.quality);
-    setValue("additionalInstructions", preset.settings.additionalInstructions || "");
+    if(preset.settings.additionalInstructions) {
+        const currentFiles = getValues("files");
+        currentFiles.forEach((file, index) => {
+            setValue(`files.${index}.individualInstructions`, preset.settings.additionalInstructions);
+        });
+    }
     toast({
       title: "Preset Applied",
       description: `The "${preset.name}" preset settings have been applied.`,
     });
-  }, [setValue, toast]);
+  }, [setValue, toast, getValues]);
 
   const onSavePreset = (name: string) => {
     const currentSettings = getValues();
@@ -262,7 +223,8 @@ export function ConversionForm() {
       settings: {
         imageFormat: currentSettings.imageFormat,
         quality: currentSettings.quality,
-        additionalInstructions: currentSettings.additionalInstructions,
+        // We'll save the instructions from the first file as the preset's instructions
+        additionalInstructions: currentSettings.files[0]?.individualInstructions || "",
       }
     };
     addPreset(newPreset);
@@ -278,7 +240,7 @@ export function ConversionForm() {
       try {
         const conversionPromises = data.files.map(async (fileInfo) => {
           const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
-          let conversionOptions = globalAiOptions;
+          let conversionOptions: ImageConversionOptionsOutput | null = null;
 
           // If individual instructions exist, they take precedence
           if (fileInfo.individualInstructions && fileInfo.individualInstructions.trim().length > 2) {
@@ -346,6 +308,7 @@ export function ConversionForm() {
             append={append}
             remove={remove}
             move={move}
+            setValue={setValue}
           />
           
           <div className="space-y-6">
@@ -404,62 +367,6 @@ export function ConversionForm() {
                   )}
                 </div>
             </div>
-
-             <div className="space-y-2">
-              <Label htmlFor="additionalInstructions">
-                <div className="flex items-center gap-2">
-                  <Wand2 className="h-4 w-4" />
-                  <span>Or, tell the AI what you want (for all images)</span>
-                </div>
-              </Label>
-              <Controller
-                name="additionalInstructions"
-                control={control}
-                render={({ field }) => (
-                  <Textarea
-                    id="additionalInstructions"
-                    placeholder="e.g., make it a high quality webp and resize to 500px wide"
-                    {...field}
-                  />
-                )}
-              />
-            </div>
-             
-            {(isGeneratingGlobalOptions || globalAiOptions) && (
-              <Card className="bg-muted/50 border-dashed">
-                <CardContent className="p-4 text-sm">
-                  {isGeneratingGlobalOptions ? (
-                    <div className="flex items-center gap-2 text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>AI is analyzing your global instructions...</span>
-                    </div>
-                  ) : globalAiOptions ? (
-                    <div className="space-y-1">
-                       {globalAiOptions.targetFileSize && (
-                        <Alert variant="default" className="mb-4 bg-background">
-                          <AlertCircle className="h-4 w-4" />
-                          <AlertTitle>Target File Size Not Supported</AlertTitle>
-                          <AlertDescription>
-                            The app does not yet support converting to a specific file size like "{globalAiOptions.targetFileSize}". Please use the Quality slider to adjust file size.
-                          </AlertDescription>
-                        </Alert>
-                      )}
-                      <p className="font-medium text-foreground">Global AI Settings Applied:</p>
-                      <ul className="list-disc list-inside text-muted-foreground space-y-1">
-                        {globalAiOptions.format && <li>Format: <span className="font-semibold text-foreground">{globalAiOptions.format.toUpperCase()}</span></li>}
-                        {globalAiOptions.quality && <li>Quality: <span className="font-semibold text-foreground">{globalAiOptions.quality}%</span></li>}
-                        {globalAiOptions.resize && (
-                          <li>Resize: <span className="font-semibold text-foreground">{globalAiOptions.resize.width || 'auto'}px &times; {globalAiOptions.resize.height || 'auto'}px</span></li>
-                        )}
-                         {!globalAiOptions.format && !globalAiOptions.resize && !globalAiOptions.quality && !globalAiOptions.targetFileSize && (
-                          <li>No global settings were detected. Using manual controls.</li>
-                        )}
-                      </ul>
-                    </div>
-                  ) : null}
-                </CardContent>
-              </Card>
-            )}
           </div>
           
           <div className="flex items-center gap-2">
@@ -493,3 +400,5 @@ export function ConversionForm() {
     </div>
   );
 }
+
+    

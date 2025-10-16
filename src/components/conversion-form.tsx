@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useTransition, useEffect, useCallback } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
@@ -31,7 +31,7 @@ import {
 import { Card, CardContent } from "./ui/card";
 import { Label } from "./ui/label";
 import { Slider } from "./ui/slider";
-import type { ImageConversionOptionsOutput, ConversionResult, ConversionFormValues as FormValues, Preset } from "@/lib/types";
+import type { ImageConversionOptionsOutput, ConversionResult, ConversionFormValues as FormValues, Preset, FileWithInstructions } from "@/lib/types";
 import { conversionFormSchema as formSchema } from "@/lib/types";
 import heicConvert from 'heic-convert';
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
@@ -183,10 +183,9 @@ export function ConversionForm() {
   const [isPending, startTransition] = useTransition();
   const [results, setResults] = useState<ConversionResult[]>([]);
   const { toast } = useToast();
-  const [estimatedSize, setEstimatedSize] = useState<number | null>(null);
 
-  const [aiOptions, setAiOptions] = useState<ImageConversionOptionsOutput | null>(null);
-  const [isGeneratingOptions, setIsGeneratingOptions] = useState(false);
+  const [globalAiOptions, setGlobalAiOptions] = useState<ImageConversionOptionsOutput | null>(null);
+  const [isGeneratingGlobalOptions, setIsGeneratingGlobalOptions] = useState(false);
   const { presets, addPreset, removePreset, isPresetLoading } = usePresets();
 
   const form = useForm<FormValues>({
@@ -199,65 +198,45 @@ export function ConversionForm() {
     },
   });
 
-  const { watch, control, handleSubmit, setValue, reset, getValues } = form;
+  const { control, handleSubmit, setValue, reset, getValues, watch } = form;
+  const { fields, append, remove, move } = useFieldArray({
+    control,
+    name: "files",
+  });
+
   const watchedFiles = watch("files");
   const watchedInstructions = watch("additionalInstructions");
   const watchedQuality = watch("quality");
   const watchedFormat = watch("imageFormat");
-  const debouncedInstructions = useDebounce(watchedInstructions, 750);
-  const debouncedQuality = useDebounce(watchedQuality, 300);
-
+  const debouncedGlobalInstructions = useDebounce(watchedInstructions, 750);
+  
   const showQualitySlider = ["jpeg", "webp", "avif", "gif"].includes(watchedFormat);
 
-  const handleGenerateOptions = useCallback(async () => {
-    if (!debouncedInstructions || debouncedInstructions.trim().length < 5) {
-      setAiOptions(null);
+  const handleGenerateGlobalOptions = useCallback(async () => {
+    if (!debouncedGlobalInstructions || debouncedGlobalInstructions.trim().length < 5) {
+      setGlobalAiOptions(null);
       return;
     }
-    setIsGeneratingOptions(true);
+    setIsGeneratingGlobalOptions(true);
     const result = await generateOptionsFromNaturalLanguage({
-      additionalInstructions: debouncedInstructions,
+      additionalInstructions: debouncedGlobalInstructions,
     });
     if (result.success && result.data) {
-      setAiOptions(result.data);
+      setGlobalAiOptions(result.data);
       if (result.data.format) setValue("imageFormat", result.data.format);
       if (result.data.quality) setValue("quality", [result.data.quality]);
     }
-    setIsGeneratingOptions(false);
-  }, [debouncedInstructions, setValue]);
+    setIsGeneratingGlobalOptions(false);
+  }, [debouncedGlobalInstructions, setValue]);
 
   useEffect(() => {
-    handleGenerateOptions();
-  }, [handleGenerateOptions]);
-
-
-  const updateEstimatedSize = useCallback(async () => {
-    if (watchedFiles.length === 0) {
-      setEstimatedSize(null);
-      return;
-    }
-    try {
-        const fileInfo = watchedFiles[0];
-        const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
-        const quality = showQualitySlider ? debouncedQuality[0] : 100;
-        const resizeOptions = aiOptions?.resize;
-        const estimatedBlob = await performConversion(file, watchedFormat, quality, resizeOptions);
-        setEstimatedSize(estimatedBlob.size);
-    } catch (error) {
-        console.error("Could not estimate file size:", error);
-        setEstimatedSize(null);
-    }
-  }, [watchedFiles, watchedFormat, debouncedQuality, showQualitySlider, aiOptions]);
-
-  useEffect(() => {
-    updateEstimatedSize();
-  }, [updateEstimatedSize]);
+    handleGenerateGlobalOptions();
+  }, [handleGenerateGlobalOptions]);
 
 
   const handleReset = () => {
     setResults([]);
-    setAiOptions(null);
-    setEstimatedSize(null);
+    setGlobalAiOptions(null);
     reset({
       files: [],
       imageFormat: "jpeg",
@@ -299,11 +278,23 @@ export function ConversionForm() {
       try {
         const conversionPromises = data.files.map(async (fileInfo) => {
           const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
+          let conversionOptions = globalAiOptions;
+
+          // If individual instructions exist, they take precedence
+          if (fileInfo.individualInstructions && fileInfo.individualInstructions.trim().length > 2) {
+             const individualResult = await generateOptionsFromNaturalLanguage({
+                additionalInstructions: fileInfo.individualInstructions,
+             });
+             if (individualResult.success && individualResult.data) {
+                conversionOptions = individualResult.data;
+             }
+          }
           
-          const outputFormat = aiOptions?.format || data.imageFormat;
-          const quality = showQualitySlider ? (aiOptions?.quality ? aiOptions.quality : data.quality[0]) : 100;
+          const outputFormat = conversionOptions?.format || data.imageFormat;
+          const quality = showQualitySlider ? (conversionOptions?.quality ?? data.quality[0]) : 100;
+          const resizeOptions = conversionOptions?.resize;
           
-          const convertedBlob = await performConversion(file, outputFormat, quality, aiOptions?.resize);
+          const convertedBlob = await performConversion(file, outputFormat, quality, resizeOptions);
           
           const originalFileName = file.name.split('.').slice(0, -1).join('.');
           const newFileName = `${originalFileName}.${outputFormat.toLowerCase()}`;
@@ -349,16 +340,12 @@ export function ConversionForm() {
         </div>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
-          <Controller
-            name="files"
+          <ImageUploader
             control={control}
-            render={({ field, fieldState }) => (
-              <ImageUploader
-                value={field.value}
-                onValueChange={field.onChange}
-                error={fieldState.error?.message}
-              />
-            )}
+            fields={fields}
+            append={append}
+            remove={remove}
+            move={move}
           />
           
           <div className="space-y-6">
@@ -371,7 +358,7 @@ export function ConversionForm() {
             />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                 <div className="space-y-2">
-                  <Label htmlFor="imageFormat">Output Format</Label>
+                  <Label htmlFor="imageFormat">Global Output Format</Label>
                   <Controller
                     name="imageFormat"
                     control={control}
@@ -396,7 +383,7 @@ export function ConversionForm() {
                   {showQualitySlider && (
                     <>
                       <div className="flex justify-between items-center">
-                         <Label htmlFor="quality">Quality</Label>
+                         <Label htmlFor="quality">Global Quality</Label>
                          <span className="font-medium text-muted-foreground text-sm">{watchedQuality[0]}%</span>
                       </div>
                       <Controller
@@ -418,17 +405,11 @@ export function ConversionForm() {
                 </div>
             </div>
 
-            {watchedFiles.length > 0 && estimatedSize !== null && (
-               <p className="text-xs text-muted-foreground text-center">
-                  Estimated size: <span className="font-medium text-foreground">{formatBytes(estimatedSize)}</span>
-               </p>
-            )}
-
              <div className="space-y-2">
               <Label htmlFor="additionalInstructions">
                 <div className="flex items-center gap-2">
                   <Wand2 className="h-4 w-4" />
-                  <span>Or, tell the AI what you want</span>
+                  <span>Or, tell the AI what you want (for all images)</span>
                 </div>
               </Label>
               <Controller
@@ -444,34 +425,34 @@ export function ConversionForm() {
               />
             </div>
              
-            {(isGeneratingOptions || aiOptions) && (
+            {(isGeneratingGlobalOptions || globalAiOptions) && (
               <Card className="bg-muted/50 border-dashed">
                 <CardContent className="p-4 text-sm">
-                  {isGeneratingOptions ? (
+                  {isGeneratingGlobalOptions ? (
                     <div className="flex items-center gap-2 text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>AI is analyzing your instructions...</span>
+                      <span>AI is analyzing your global instructions...</span>
                     </div>
-                  ) : aiOptions ? (
+                  ) : globalAiOptions ? (
                     <div className="space-y-1">
-                       {aiOptions.targetFileSize && (
+                       {globalAiOptions.targetFileSize && (
                         <Alert variant="default" className="mb-4 bg-background">
                           <AlertCircle className="h-4 w-4" />
                           <AlertTitle>Target File Size Not Supported</AlertTitle>
                           <AlertDescription>
-                            The app does not yet support converting to a specific file size like "{aiOptions.targetFileSize}". Please use the Quality slider to adjust file size.
+                            The app does not yet support converting to a specific file size like "{globalAiOptions.targetFileSize}". Please use the Quality slider to adjust file size.
                           </AlertDescription>
                         </Alert>
                       )}
-                      <p className="font-medium text-foreground">AI Settings Applied:</p>
+                      <p className="font-medium text-foreground">Global AI Settings Applied:</p>
                       <ul className="list-disc list-inside text-muted-foreground space-y-1">
-                        {aiOptions.format && <li>Format: <span className="font-semibold text-foreground">{aiOptions.format.toUpperCase()}</span></li>}
-                        {aiOptions.quality && <li>Quality: <span className="font-semibold text-foreground">{aiOptions.quality}%</span></li>}
-                        {aiOptions.resize && (
-                          <li>Resize: <span className="font-semibold text-foreground">{aiOptions.resize.width || 'auto'}px &times; {aiOptions.resize.height || 'auto'}px</span></li>
+                        {globalAiOptions.format && <li>Format: <span className="font-semibold text-foreground">{globalAiOptions.format.toUpperCase()}</span></li>}
+                        {globalAiOptions.quality && <li>Quality: <span className="font-semibold text-foreground">{globalAiOptions.quality}%</span></li>}
+                        {globalAiOptions.resize && (
+                          <li>Resize: <span className="font-semibold text-foreground">{globalAiOptions.resize.width || 'auto'}px &times; {globalAiOptions.resize.height || 'auto'}px</span></li>
                         )}
-                         {!aiOptions.format && !aiOptions.resize && !aiOptions.quality && !aiOptions.targetFileSize && (
-                          <li>No settings were detected. Using manual controls.</li>
+                         {!globalAiOptions.format && !globalAiOptions.resize && !globalAiOptions.quality && !globalAiOptions.targetFileSize && (
+                          <li>No global settings were detected. Using manual controls.</li>
                         )}
                       </ul>
                     </div>

@@ -2,28 +2,38 @@
 "use client";
 
 import { useRef, useState, useCallback, useEffect } from "react";
-import { CloudUpload, X, GripVertical } from "lucide-react";
+import { CloudUpload, X, GripVertical, Wand2 } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
-
-interface FileWithPreview extends File {
-  preview: string;
-}
+import type { Control, UseFieldArrayAppend, UseFieldArrayMove, UseFieldArrayRemove } from "react-hook-form";
+import type { ConversionFormValues, FileWithInstructions } from "@/lib/types";
+import { Input } from "./ui/input";
 
 interface ImageUploaderProps {
-  value: any[];
-  onValueChange: (files: any[]) => void;
-  error?: string;
+  control: Control<ConversionFormValues>;
+  fields: FileWithInstructions[];
+  append: UseFieldArrayAppend<ConversionFormValues, "files">;
+  remove: UseFieldArrayRemove;
+  move: UseFieldArrayMove;
 }
 
 const ALLOWED_FILE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/gif"];
 const formatBadges = ["JPEG", "PNG", "WebP", "GIF", "HEIC"];
 
-export function ImageUploader({ value: files = [], onValueChange, error }: ImageUploaderProps) {
+function formatBytes(bytes: number) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+
+export function ImageUploader({ control, fields, append, remove, move }: ImageUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -55,12 +65,13 @@ export function ImageUploader({ value: files = [], onValueChange, error }: Image
         name: file.name, 
         size: file.size, 
         type: file.type, 
-        dataUrl: URL.createObjectURL(file) 
+        dataUrl: URL.createObjectURL(file),
+        individualInstructions: "" 
       }));
 
-      onValueChange([...files, ...fileInfos]);
+      append(fileInfos);
     },
-    [files, onValueChange, toast]
+    [append, toast]
   );
   
   const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
@@ -87,25 +98,21 @@ export function ImageUploader({ value: files = [], onValueChange, error }: Image
     handleFileChange(e.dataTransfer.files);
   };
 
-  const removeFile = (index: number) => {
-    const newFiles = [...files];
-    const removedFile = newFiles.splice(index, 1)[0];
-    URL.revokeObjectURL(removedFile.dataUrl);
-    onValueChange(newFiles);
+  const handleRemoveFile = (index: number) => {
+    const fileToRemove = fields[index];
+    URL.revokeObjectURL(fileToRemove.dataUrl);
+    remove(index);
   };
   
   const onDragEnd = (result: DropResult) => {
     if (!result.destination) return;
-    const items = Array.from(files);
-    const [reorderedItem] = items.splice(result.source.index, 1);
-    items.splice(result.destination.index, 0, reorderedItem);
-    onValueChange(items);
+    move(result.source.index, result.destination.index);
   };
 
 
   useEffect(() => {
     return () => {
-      files.forEach((file: any) => URL.revokeObjectURL(file.dataUrl));
+      fields.forEach((file: any) => URL.revokeObjectURL(file.dataUrl));
     };
   }, []); 
 
@@ -113,16 +120,16 @@ export function ImageUploader({ value: files = [], onValueChange, error }: Image
     <div>
       <div
         className={cn(
-          "relative flex flex-col items-center justify-center w-full p-8 transition-colors duration-300 border-2 border-dashed rounded-lg cursor-pointer",
+          "relative flex flex-col items-center justify-center w-full transition-colors duration-300 border-2 border-dashed rounded-lg cursor-pointer",
           isDragging ? "border-primary bg-primary/10" : "border-border hover:border-primary/50 hover:bg-muted/50",
-          error ? "border-destructive" : "",
-          files.length > 0 && "p-4 cursor-default"
+          fields.length === 0 && "p-8",
+          fields.length > 0 && "p-4 cursor-default border-solid hover:border-border"
         )}
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
         onDragOver={handleDragOver}
         onDrop={handleDrop}
-        onClick={() => files.length === 0 && fileInputRef.current?.click()}
+        onClick={() => fields.length === 0 && fileInputRef.current?.click()}
       >
         <input
           ref={fileInputRef}
@@ -132,7 +139,7 @@ export function ImageUploader({ value: files = [], onValueChange, error }: Image
           className="hidden"
           onChange={(e) => handleFileChange(e.target.files)}
         />
-        {files.length === 0 ? (
+        {fields.length === 0 ? (
           <div className="text-center space-y-4 text-muted-foreground">
             <div className="flex justify-center">
               <CloudUpload className="h-10 w-10" />
@@ -147,70 +154,73 @@ export function ImageUploader({ value: files = [], onValueChange, error }: Image
             </div>
           </div>
         ) : (
-          <DragDropContext onDragEnd={onDragEnd}>
-            <Droppable droppableId="files-droppable" direction="horizontal">
-              {(provided) => (
-                <div 
-                    ref={provided.innerRef} 
-                    {...provided.droppableProps}
-                    className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
-                >
-                  {files.map((file, index) => (
-                     <Draggable key={file.dataUrl} draggableId={file.dataUrl} index={index}>
-                        {(provided, snapshot) => (
-                            <div
-                                ref={provided.innerRef}
-                                {...provided.draggableProps}
-                                className={cn(
-                                    "relative group aspect-square transition-shadow",
-                                    snapshot.isDragging && "shadow-2xl z-10"
-                                )}
-                            >
-                                <div className="absolute top-1 left-1 z-10 cursor-grab" {...provided.dragHandleProps}>
-                                    <GripVertical className="h-5 w-5 text-white/70 drop-shadow-md" />
-                                </div>
-                                <Image
-                                  src={file.dataUrl}
-                                  alt={file.name}
-                                  width={150}
-                                  height={150}
-                                  className="w-full h-full object-cover rounded-md border"
-                                  onLoad={() => {
-                                    // This is to ensure the URL is not revoked before the image is loaded
-                                  }}
-                                />
-                                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-md">
-                                   <Button variant="destructive" size="icon" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); removeFile(index); }}>
-                                      <X className="h-4 w-4" />
-                                      <span className="sr-only">Remove {file.name}</span>
-                                   </Button>
-                                </div>
-                                 <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-xs p-1 truncate rounded-b-md">
-                                    {file.name}
-                                </div>
-                            </div>
-                        )}
-                    </Draggable>
-                  ))}
-                  {provided.placeholder}
-                  <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        fileInputRef.current?.click();
-                      }}
-                      className="flex items-center justify-center aspect-square border-2 border-dashed rounded-md text-muted-foreground hover:text-primary hover:border-primary transition-colors"
-                    >
-                        <CloudUpload className="h-8 w-8" />
-                        <span className="sr-only">Add more files</span>
-                    </button>
-                </div>
-              )}
-            </Droppable>
-          </DragDropContext>
+          <div className="w-full space-y-4">
+             <DragDropContext onDragEnd={onDragEnd}>
+                <Droppable droppableId="files-droppable">
+                    {(provided) => (
+                        <div ref={provided.innerRef} {...provided.droppableProps} className="space-y-3">
+                            {fields.map((field, index) => (
+                                <Draggable key={field.id} draggableId={field.id} index={index}>
+                                    {(provided, snapshot) => (
+                                        <div
+                                            ref={provided.innerRef}
+                                            {...provided.draggableProps}
+                                            className={cn(
+                                                "p-3 bg-background rounded-lg border flex items-center gap-4",
+                                                snapshot.isDragging && "shadow-lg ring-2 ring-primary"
+                                            )}
+                                        >
+                                            <div {...provided.dragHandleProps} className="cursor-grab text-muted-foreground">
+                                                <GripVertical className="h-5 w-5" />
+                                            </div>
+                                            <Image
+                                                src={field.dataUrl}
+                                                alt={field.name}
+                                                width={64}
+                                                height={64}
+                                                className="w-16 h-16 object-cover rounded-md border"
+                                            />
+                                            <div className="flex-grow space-y-1">
+                                                <p className="text-sm font-medium leading-none truncate">{field.name}</p>
+                                                <p className="text-xs text-muted-foreground">{formatBytes(field.size)}</p>
+                                                <div className="relative">
+                                                   <Wand2 className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                                   <Input
+                                                      {...control.register(`files.${index}.individualInstructions`)}
+                                                      placeholder="Individual AI instructions..."
+                                                      className="pl-8 h-8 text-xs"
+                                                    />
+                                                </div>
+                                            </div>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => handleRemoveFile(index)}>
+                                                <X className="h-4 w-4" />
+                                                <span className="sr-only">Remove</span>
+                                            </Button>
+                                        </div>
+                                    )}
+                                </Draggable>
+                            ))}
+                            {provided.placeholder}
+                        </div>
+                    )}
+                </Droppable>
+            </DragDropContext>
+
+             <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                fileInputRef.current?.click();
+              }}
+            >
+              <CloudUpload className="mr-2 h-4 w-4" />
+              Add More Files
+            </Button>
+          </div>
         )}
       </div>
-      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
     </div>
   );
 }

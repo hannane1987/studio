@@ -27,16 +27,19 @@ export type ConversionResult = {
   outputFormat: string;
 };
 
+export const fileSchema = z.object({
+  name: z.string(),
+  size: z.number(),
+  type: z.string(),
+  dataUrl: z.string(),
+  individualInstructions: z.string().optional(),
+});
+export type FileWithInstructions = z.infer<typeof fileSchema>;
+
+
 export const conversionFormSchema = z.object({
   files: z
-    .array(
-      z.object({
-        name: z.string(),
-        size: z.number(),
-        type: z.string(),
-        dataUrl: z.string(),
-      })
-    )
+    .array(fileSchema)
     .nonempty({ message: "Please upload at least one image." }),
   imageFormat: z.string().default("png"),
   quality: z.array(z.number()).default([80]),

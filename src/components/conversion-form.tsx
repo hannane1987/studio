@@ -65,8 +65,23 @@ export async function performImageToPdfConversion(files: FileWithInstructions[],
         }
         
         const img = new Image();
-        img.src = file.dataUrl;
-        await new Promise(resolve => { img.onload = resolve; });
+        const objectUrl = file.dataUrl;
+        img.src = objectUrl;
+        
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+        });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Could not get canvas context');
+        ctx.drawImage(img, 0, 0);
+
+        // Force conversion to JPEG to apply quality setting
+        const jpegDataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
 
         const pageWidth = doc.internal.pageSize.getWidth();
         const pageHeight = doc.internal.pageSize.getHeight();
@@ -86,8 +101,7 @@ export async function performImageToPdfConversion(files: FileWithInstructions[],
         const x = (pageWidth - imgWidth) / 2;
         const y = (pageHeight - imgHeight) / 2;
 
-        // Use JPEG with quality setting for compression. PNG in PDF is lossless and large.
-        doc.addImage(img, 'JPEG', x, y, imgWidth, imgHeight, undefined, 'FAST', jpegQuality);
+        doc.addImage(jpegDataUrl, 'JPEG', x, y, imgWidth, imgHeight, undefined, 'FAST');
     }
     
     return doc.output('blob');
@@ -667,3 +681,5 @@ export function ConversionForm() {
     </div>
   );
 }
+
+    

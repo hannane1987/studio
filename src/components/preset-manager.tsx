@@ -24,6 +24,7 @@ import { Label } from '@/components/ui/label';
 import { ChevronDown, Save, Trash2, Settings, Loader2 } from 'lucide-react';
 import type { Preset } from '@/lib/types';
 import { WithId } from '@/firebase';
+import { OnboardingTooltip } from './onboarding-tooltip';
 
 interface PresetManagerProps {
   presets: WithId<Preset>[] | null;
@@ -81,10 +82,18 @@ export function PresetManager({
             </DropdownMenuContent>
         </DropdownMenu>
 
-        <Button type="button" variant="outline" onClick={() => setIsSaveDialogOpen(true)}>
-            <Save className="h-4 w-4 mr-2" />
-            Save Preset
-        </Button>
+        <OnboardingTooltip
+            tooltipId="save-preset"
+            title="Save Your Settings"
+            description="Save your current format and quality settings as a preset for quick one-click access later."
+            side="bottom"
+            align="end"
+        >
+            <Button type="button" variant="outline" onClick={() => setIsSaveDialogOpen(true)}>
+                <Save className="h-4 w-4 mr-2" />
+                Save Preset
+            </Button>
+        </OnboardingTooltip>
         
         {/* Save Preset Dialog */}
         <Dialog open={isSaveDialogOpen} onOpenChange={setIsSaveDialogOpen}>

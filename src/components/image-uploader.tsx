@@ -12,6 +12,7 @@ import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-p
 import type { Control, UseFieldArrayAppend, UseFieldArrayMove, UseFieldArrayRemove, UseFormSetValue } from "react-hook-form";
 import type { ConversionFormValues, FileWithInstructions } from "@/lib/types";
 import { Input } from "./ui/input";
+import { OnboardingTooltip } from "./onboarding-tooltip";
 
 interface ImageUploaderProps {
   control: Control<ConversionFormValues>;
@@ -125,6 +126,18 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); 
 
+  const instructionInput = (index: number) => (
+    <div className="relative">
+      <Wand2 className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+      <Input
+        {...control.register(`files.${index}.individualInstructions`)}
+        placeholder="Individual AI instructions..."
+        className="pl-8 h-8 text-xs pr-8"
+        disabled={fields[index].type === 'application/pdf'} // Disable for PDFs
+      />
+    </div>
+  );
+
   return (
       <div
         className={cn(
@@ -191,15 +204,19 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
                                             <div className="flex-grow space-y-1">
                                                 <p className="text-sm font-medium leading-none truncate">{field.name}</p>
                                                 <p className="text-xs text-muted-foreground">{formatBytes(field.size)}</p>
-                                                <div className="relative">
-                                                   <Wand2 className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                                   <Input
-                                                      {...control.register(`files.${index}.individualInstructions`)}
-                                                      placeholder="Individual AI instructions..."
-                                                      className="pl-8 h-8 text-xs pr-8"
-                                                      disabled={field.type === 'application/pdf'} // Disable for PDFs
-                                                    />
-                                                </div>
+                                                {index === 0 ? (
+                                                  <OnboardingTooltip
+                                                    tooltipId="ai-instructions"
+                                                    title="Use AI Instructions"
+                                                    description="Try things like 'resize to 500px wide', 'make it sepia', or 'compress to 80% quality'."
+                                                    side="bottom"
+                                                    align="start"
+                                                  >
+                                                    {instructionInput(index)}
+                                                  </OnboardingTooltip>
+                                                ) : (
+                                                  instructionInput(index)
+                                                )}
                                             </div>
                                             <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => handleRemoveFile(index)}>
                                                 <X className="h-4 w-4" />

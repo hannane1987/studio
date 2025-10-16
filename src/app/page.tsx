@@ -1,6 +1,6 @@
 
 import { ConversionForm } from '@/components/conversion-form';
-import { ShieldCheck } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC", "PDF"];
@@ -53,7 +53,7 @@ export default function Home() {
           RenameIT
         </h1>
         <p className="max-w-3xl text-lg md:text-xl text-muted-foreground leading-tight font-sans">
-          <ShieldCheck className="inline-block h-7 w-7 text-green-500 mr-2 animate-pulse-subtle" />
+          <Lock className="inline-block h-7 w-7 text-green-500 mr-2 animate-pulse-subtle" />
           <span className="font-bold text-foreground text-xl md:text-2xl">100% Private.</span> Convert Images & PDF Pages — Instantly & Privately.
         </p>
       </section>

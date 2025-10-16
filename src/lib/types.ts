@@ -42,6 +42,8 @@ export const conversionFormSchema = z.object({
   quality: z.array(z.number()).default([80]),
   additionalInstructions: z.string().optional(),
 });
+export type ConversionFormValues = z.infer<typeof conversionFormSchema>;
+
 
 export const conversionEventSchema = z.object({
   inputFormat: z.string(),
@@ -50,3 +52,14 @@ export const conversionEventSchema = z.object({
   fileSizeInput: z.number(),
   fileSizeOutput: z.number(),
 });
+
+export const presetSchema = z.object({
+  name: z.string().min(1, "Preset name cannot be empty."),
+  settings: z.object({
+    imageFormat: z.string(),
+    quality: z.array(z.number()),
+    additionalInstructions: z.string().optional(),
+  }),
+});
+
+export type Preset = z.infer<typeof presetSchema>;

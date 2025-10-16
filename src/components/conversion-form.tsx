@@ -9,6 +9,7 @@ import {
   Wand2,
   Loader2,
   AlertCircle,
+  Save,
 } from "lucide-react";
 import { ImageUploader } from "@/components/image-uploader";
 import { ConversionResults } from "@/components/conversion-results";
@@ -30,12 +31,13 @@ import {
 import { Card, CardContent } from "./ui/card";
 import { Label } from "./ui/label";
 import { Slider } from "./ui/slider";
-import type { ImageConversionOptionsOutput, ConversionResult } from "@/lib/types";
+import type { ImageConversionOptionsOutput, ConversionResult, ConversionFormValues as FormValues, Preset } from "@/lib/types";
 import { conversionFormSchema as formSchema } from "@/lib/types";
 import heicConvert from 'heic-convert';
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+import { PresetManager } from "./preset-manager";
+import { usePresets } from "@/hooks/use-presets";
 
-type FormValues = z.infer<typeof formSchema>;
 
 // Helper to convert a dataURL to a File object
 async function dataUrlToFile(dataUrl: string, fileName: string): Promise<File> {
@@ -185,6 +187,7 @@ export function ConversionForm() {
 
   const [aiOptions, setAiOptions] = useState<ImageConversionOptionsOutput | null>(null);
   const [isGeneratingOptions, setIsGeneratingOptions] = useState(false);
+  const { presets, addPreset, removePreset, isPresetLoading } = usePresets();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -196,7 +199,7 @@ export function ConversionForm() {
     },
   });
 
-  const { watch, control, handleSubmit, setValue, reset } = form;
+  const { watch, control, handleSubmit, setValue, reset, getValues } = form;
   const watchedFiles = watch("files");
   const watchedInstructions = watch("additionalInstructions");
   const watchedQuality = watch("quality");
@@ -262,6 +265,33 @@ export function ConversionForm() {
       additionalInstructions: "",
     });
   }
+
+  const applyPreset = useCallback((preset: Preset) => {
+    setValue("imageFormat", preset.settings.imageFormat);
+    setValue("quality", preset.settings.quality);
+    setValue("additionalInstructions", preset.settings.additionalInstructions || "");
+    toast({
+      title: "Preset Applied",
+      description: `The "${preset.name}" preset settings have been applied.`,
+    });
+  }, [setValue, toast]);
+
+  const onSavePreset = (name: string) => {
+    const currentSettings = getValues();
+    const newPreset: Preset = {
+      name,
+      settings: {
+        imageFormat: currentSettings.imageFormat,
+        quality: currentSettings.quality,
+        additionalInstructions: currentSettings.additionalInstructions,
+      }
+    };
+    addPreset(newPreset);
+    toast({
+      title: "Preset Saved",
+      description: `The "${name}" preset has been saved.`,
+    });
+  };
 
   const onSubmit = (data: FormValues) => {
     setResults([]);
@@ -332,6 +362,13 @@ export function ConversionForm() {
           />
           
           <div className="space-y-6">
+            <PresetManager
+                presets={presets}
+                onApplyPreset={applyPreset}
+                onSavePreset={onSavePreset}
+                onDeletePreset={removePreset}
+                isLoading={isPresetLoading}
+            />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                 <div className="space-y-2">
                   <Label htmlFor="imageFormat">Output Format</Label>
@@ -443,23 +480,33 @@ export function ConversionForm() {
               </Card>
             )}
           </div>
-
-          <Button
-            type="submit"
-            className="w-full transition-all"
-            size="lg"
-            disabled={isPending || watchedFiles.length === 0}
-            aria-label="Convert images"
-          >
-            {isPending ? (
-              <>
-                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                Converting...
-              </>
-            ) : (
-              "Convert Now"
-            )}
-          </Button>
+          
+          <div className="flex items-center gap-2">
+            <Button
+              type="submit"
+              className="w-full transition-all"
+              size="lg"
+              disabled={isPending || watchedFiles.length === 0}
+              aria-label="Convert images"
+            >
+              {isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  Converting...
+                </>
+              ) : (
+                "Convert Now"
+              )}
+            </Button>
+            <PresetManager
+              isSaveButton
+              presets={presets}
+              onSavePreset={onSavePreset}
+              onDeletePreset={removePreset}
+              isLoading={isPresetLoading}
+              onApplyPreset={applyPreset}
+            />
+          </div>
         </form>
       )}
     </div>

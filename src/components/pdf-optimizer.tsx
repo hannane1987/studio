@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Loader2, Download } from "lucide-react";
+import { Loader2, Download, Sparkles } from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
 import { performImageToPdfConversion } from "./conversion-form";
 import type { FileWithInstructions } from "@/lib/types";
@@ -24,7 +24,7 @@ function formatBytes(bytes: number, decimals = 2) {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 }
 
-export function PdfOptimizer({ sourceImages, initialSize }: PdfOptimizerProps) {
+export function PdfOptimizer({ sourceImages }: PdfOptimizerProps) {
     const [quality, setQuality] = useState([80]);
     const [isOptimizing, setIsOptimizing] = useState(false);
     const [optimizedSize, setOptimizedSize] = useState<number | null>(null);
@@ -33,7 +33,6 @@ export function PdfOptimizer({ sourceImages, initialSize }: PdfOptimizerProps) {
     const debouncedQuality = useDebounce(quality, 500);
 
     useEffect(() => {
-        // Function to revoke the old URL to prevent memory leaks
         let urlToRevoke: string | null = null;
 
         const optimize = async () => {
@@ -41,7 +40,6 @@ export function PdfOptimizer({ sourceImages, initialSize }: PdfOptimizerProps) {
             try {
                 const optimizedBlob = await performImageToPdfConversion(sourceImages, debouncedQuality[0]);
                 
-                // If there's an existing optimized URL, revoke it before creating a new one
                 if (optimizedUrl) {
                     urlToRevoke = optimizedUrl;
                 }
@@ -64,7 +62,6 @@ export function PdfOptimizer({ sourceImages, initialSize }: PdfOptimizerProps) {
 
         optimize();
 
-        // Cleanup function for when the component unmounts
         return () => {
             if (optimizedUrl) {
                 URL.revokeObjectURL(optimizedUrl);
@@ -75,11 +72,13 @@ export function PdfOptimizer({ sourceImages, initialSize }: PdfOptimizerProps) {
 
 
     return (
-        <div className="mt-4 p-4 border-t space-y-4">
-            <div className="space-y-2">
+        <div className="mt-4 p-4 border-t bg-muted/50 rounded-b-md space-y-4">
+            <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                    <Label htmlFor="pdf-quality" className="text-sm font-medium">PDF Compression Level</Label>
-                    <span className="font-medium text-muted-foreground text-sm">{quality[0]}%</span>
+                    <Label htmlFor="pdf-quality" className="text-base font-medium">
+                        PDF Compression Level
+                    </Label>
+                    <span className="font-semibold text-foreground/90 text-base">{quality[0]}%</span>
                 </div>
                  <Slider
                     id="pdf-quality"
@@ -91,26 +90,42 @@ export function PdfOptimizer({ sourceImages, initialSize }: PdfOptimizerProps) {
                 />
             </div>
             
-            <div className="h-10 flex items-center justify-center">
-                {isOptimizing ? (
-                    <div className="flex items-center text-sm text-muted-foreground">
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Estimating size...
-                    </div>
-                ) : optimizedSize !== null && optimizedUrl ? (
-                    <div className="w-full flex items-center justify-between text-sm">
-                       <div>
-                         <span className="text-muted-foreground">Estimated Size: </span>
-                         <span className="font-semibold text-foreground">{formatBytes(optimizedSize)}</span>
-                       </div>
-                       <Button asChild size="sm" variant="secondary">
-                            <a href={optimizedUrl} download="optimized-images.pdf">
-                                <Download className="mr-2 h-4 w-4" />
-                                Download Optimized
-                            </a>
-                        </Button>
-                    </div>
-                ) : null}
+            <div className="flex flex-col items-center justify-center gap-4 pt-2">
+                <div className="h-6 flex items-center text-sm">
+                     {isOptimizing ? (
+                        <div className="flex items-center text-muted-foreground">
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Calculating size...
+                        </div>
+                    ) : optimizedSize !== null ? (
+                        <div className="flex items-center gap-2 text-muted-foreground">
+                             <Sparkles className="h-4 w-4 text-primary/80" />
+                            <span>Estimated Size:</span>
+                            <span className="font-semibold text-foreground">{formatBytes(optimizedSize)}</span>
+                        </div>
+                    ) : (
+                        <div className="h-6" /> // Placeholder to prevent layout shift
+                    )}
+                </div>
+
+                <Button 
+                    asChild 
+                    size="lg" 
+                    className="w-full"
+                    disabled={isOptimizing || !optimizedUrl}
+                >
+                    {optimizedUrl ? (
+                        <a href={optimizedUrl} download="optimized-images.pdf">
+                            <Download className="mr-2 h-5 w-5" />
+                            Download Optimized PDF
+                        </a>
+                    ) : (
+                        <span>
+                            <Download className="mr-2 h-5 w-5" />
+                            Download Optimized PDF
+                        </span>
+                    )}
+                </Button>
             </div>
         </div>
     );

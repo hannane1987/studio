@@ -411,32 +411,33 @@ export function ConversionForm() {
   const containsImages = useMemo(() => watchedFiles.some(file => file.type.startsWith('image/')), [watchedFiles]);
 
   const outputFormats = useMemo(() => {
-    if (containsDxf) {
-      return ["svg", "png"];
-    }
     let formats = ["jpeg", "png", "gif", "webp", "avif"];
-    if (containsImages && !containsPdf && !containsPsd) {
+    // Can combine images into a PDF
+    if (containsImages && !containsPdf && !containsPsd && !containsDxf) {
       formats.push("pdf");
     }
+    // Can export DXF as SVG
+    if (containsDxf) {
+      formats.push("svg");
+    }
     return formats;
-  }, [containsPdf, containsImages, containsPsd, containsDxf]);
+  }, [containsImages, containsPdf, containsPsd, containsDxf]);
   
   // Effect to reset format if it becomes invalid after file changes
   useEffect(() => {
     if (!outputFormats.includes(watchedFormat)) {
-      setValue("imageFormat", outputFormats[0]); // Reset to first valid format
+      setValue("imageFormat", "jpeg"); // Reset to a safe default
     }
   }, [outputFormats, watchedFormat, setValue]);
 
   const showQualitySlider = useMemo(() => {
-    if (containsDxf) return watchedFormat === 'png';
-    return ["jpeg", "webp", "avif", "gif"].includes(watchedFormat)
+    return ["jpeg", "webp", "avif", "gif", "pdf"].includes(watchedFormat) || (containsDxf && watchedFormat === 'png');
   }, [watchedFormat, containsDxf]);
 
 
   // Effect to calculate estimated size for all image files
   useEffect(() => {
-    if (imageFilesToEstimate.length > 0 && !isPending && watchedFormat !== 'pdf' && !containsPsd && !containsDxf) {
+    if (imageFilesToEstimate.length > 0 && !isPending && !['pdf', 'svg'].includes(debouncedFormat) && !containsPsd && !containsDxf) {
       const estimateTotalSize = async () => {
         setIsEstimating(true);
         try {
@@ -467,7 +468,6 @@ export function ConversionForm() {
     imageFilesToEstimate,
     isPending,
     showQualitySlider,
-    watchedFormat,
     containsPsd,
     containsDxf
   ]);
@@ -530,7 +530,11 @@ export function ConversionForm() {
       try {
         if (data.imageFormat === 'pdf') {
             setConversionProgress('Generating PDF...');
-            const imageFiles = data.files.filter(f => !['application/pdf', 'application/photoshop', 'image/vnd.adobe.photoshop', 'image/vnd.dxf'].includes(f.type));
+            const imageFiles = data.files.filter(f => f.type.startsWith('image/') && !f.type.includes('dxf'));
+            if (imageFiles.length === 0) {
+                toast({ variant: "destructive", title: "No images to convert to PDF", description: "Please select at least one image file." });
+                return;
+            }
             const pdfBlob = await performImageToPdfConversion(imageFiles, data.quality[0]);
             setResults([{
                 fileName: 'converted-images.pdf',
@@ -546,10 +550,15 @@ export function ConversionForm() {
 
         const conversionPromises = data.files.map(async (fileInfo) => {
           const file = fileInfo.file;
+          const globalOutputFormat = data.imageFormat;
 
-          // PDF Conversion
+          // PDF to Image Conversion
           if (file.type === 'application/pdf') {
-             await performPdfConversion(file, data.imageFormat, data.quality[0], (result) => {
+             if (globalOutputFormat === 'pdf' || globalOutputFormat === 'svg') {
+                toast({ variant: "destructive", title: "Invalid Conversion", description: `Cannot convert PDF to ${globalOutputFormat.toUpperCase()}. Please choose an image format.` });
+                return null;
+             }
+             await performPdfConversion(file, globalOutputFormat, data.quality[0], (result) => {
                  setResults(prev => [...prev, result]);
                  setPdfProgress({ current: result.originalPage!, total: result.totalPages! });
              });
@@ -560,6 +569,10 @@ export function ConversionForm() {
           
           // PSD Conversion
           if (['application/photoshop', 'image/vnd.adobe.photoshop'].includes(file.type)) {
+              if (globalOutputFormat === 'pdf' || globalOutputFormat === 'svg') {
+                toast({ variant: "destructive", title: "Invalid Conversion", description: `Cannot convert PSD to ${globalOutputFormat.toUpperCase()}.` });
+                return null;
+              }
               try {
                 setConversionProgress(`Parsing ${file.name}...`);
                 sourceForConversion = await performPsdConversion(file);
@@ -572,43 +585,8 @@ export function ConversionForm() {
                 return null; // Skip this file
               }
           }
-
-          // DXF Conversion
-          if (file.type === 'image/vnd.dxf') {
-            try {
-              setConversionProgress(`Converting ${file.name}...`);
-              const outputFormat = data.imageFormat as 'svg' | 'png';
-              const quality = showQualitySlider ? data.quality[0] : 100;
-              const svgData = fileInfo.svgPreview;
-              if (!svgData) throw new Error("SVG preview for DXF not found.");
-
-              const convertedBlob = await performDxfConversion(svgData, outputFormat, quality);
-              const originalFileName = file.name.split('.').slice(0, -1).join('.');
-              const newFileName = `${originalFileName}.${outputFormat}`;
-
-              return {
-                fileName: newFileName,
-                sourceType: 'image',
-                originalSize: file.size,
-                originalUrl: fileInfo.objectUrl,
-                convertedSize: convertedBlob.size,
-                convertedUrl: URL.createObjectURL(convertedBlob),
-                outputFormat: outputFormat.toUpperCase(),
-              };
-            } catch (e: any) {
-                toast({
-                  variant: "destructive",
-                  title: `DXF Error: ${file.name}`,
-                  description: e.message || "Could not process this DXF file.",
-                });
-                return null;
-            }
-          }
-
-          setConversionProgress(`Converting ${file.name}...`);
-          // Regular Image Conversion
+          
           let instructionToUse = fileInfo.individualInstructions;
-
           if (data.globalInstructions) {
             if (data.overrideIndividual) {
               instructionToUse = data.globalInstructions;
@@ -632,10 +610,56 @@ export function ConversionForm() {
                 });
              }
           }
-          
-          const outputFormat = finalOptions?.format || data.imageFormat;
-          const quality = showQualitySlider ? (finalOptions?.quality ?? data.quality[0]) : 100;
+
           const resizeOptions = finalOptions?.resize;
+          
+          // DXF Conversion
+          if (file.type === 'image/vnd.dxf') {
+            const outputFormatForDxf = finalOptions?.format === 'png' ? 'png' : globalOutputFormat as 'svg' | 'png';
+            if (outputFormatForDxf !== 'svg' && outputFormatForDxf !== 'png') {
+                 toast({ variant: "default", title: "Skipping DXF", description: `DXF can only be converted to SVG or PNG, not ${outputFormatForDxf.toUpperCase()}.`});
+                 return null;
+            }
+
+            try {
+              setConversionProgress(`Converting ${file.name}...`);
+              const quality = showQualitySlider ? (finalOptions?.quality ?? data.quality[0]) : 100;
+              const svgData = fileInfo.svgPreview;
+              if (!svgData) throw new Error("SVG preview for DXF not found.");
+
+              const convertedBlob = await performDxfConversion(svgData, outputFormatForDxf, quality, resizeOptions);
+              const originalFileName = file.name.split('.').slice(0, -1).join('.');
+              const newFileName = `${originalFileName}.${outputFormatForDxf}`;
+
+              return {
+                fileName: newFileName,
+                sourceType: 'image',
+                originalSize: file.size,
+                originalUrl: fileInfo.objectUrl,
+                convertedSize: convertedBlob.size,
+                convertedUrl: URL.createObjectURL(convertedBlob),
+                outputFormat: outputFormatForDxf.toUpperCase(),
+              };
+            } catch (e: any) {
+                toast({
+                  variant: "destructive",
+                  title: `DXF Error: ${file.name}`,
+                  description: e.message || "Could not process this DXF file.",
+                });
+                return null;
+            }
+          }
+          
+          // If global format is SVG, skip non-DXF files
+          if (globalOutputFormat === 'svg') {
+              return null;
+          }
+
+          setConversionProgress(`Converting ${file.name}...`);
+
+          // Regular Image Conversion
+          const outputFormat = finalOptions?.format || globalOutputFormat;
+          const quality = showQualitySlider ? (finalOptions?.quality ?? data.quality[0]) : 100;
           
           const convertedBlob = await performConversion(sourceForConversion as File | HTMLCanvasElement, outputFormat, quality, resizeOptions);
           
@@ -661,10 +685,9 @@ export function ConversionForm() {
           };
         });
 
-        // Filter out the void returns from PDF processing
+        // Filter out the void/null returns
         const imageResults = (await Promise.all(conversionPromises)).filter(Boolean) as ConversionResult[];
         
-        // PDF results are already in state, just add image results
         if (imageResults.length > 0) {
             setResults(prev => [...prev, ...imageResults]);
         }

@@ -5,9 +5,8 @@ import { useState, useTransition, useCallback } from "react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import {
-  Loader2,
-} from "lucide-react";
+import { Loader2 } from "lucide-react";
+import * as pdfjsLib from 'pdfjs-dist';
 import { ImageUploader } from "@/components/image-uploader";
 import { ConversionResults } from "@/components/conversion-results";
 import { Button } from "@/components/ui/button";
@@ -31,6 +30,8 @@ import heicConvert from 'heic-convert';
 import { PresetManager } from "./preset-manager";
 import { usePresets } from "@/hooks/use-presets";
 
+// Setup for pdf.js worker
+pdfjsLib.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
 
 // Helper to convert a dataURL to a File object
 async function dataUrlToFile(dataUrl: string, fileName: string): Promise<File> {
@@ -38,6 +39,64 @@ async function dataUrlToFile(dataUrl: string, fileName: string): Promise<File> {
     const blob = await res.blob();
     return new File([blob], fileName, { type: blob.type });
 }
+
+// PDF to Image conversion function
+async function performPdfConversion(
+  file: File,
+  outputFormat: string,
+  quality: number,
+  onProgress: (page: number, total: number) => void
+): Promise<ConversionResult[]> {
+    const fileReader = new FileReader();
+    return new Promise((resolve, reject) => {
+        fileReader.onload = async (e) => {
+            try {
+                if (!e.target?.result) return reject(new Error("Failed to read PDF file."));
+                
+                const typedArray = new Uint8Array(e.target.result as ArrayBuffer);
+                const pdf = await pdfjsLib.getDocument(typedArray).promise;
+                const results: ConversionResult[] = [];
+
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const viewport = page.getViewport({ scale: 2.0 }); // Use higher scale for better quality
+                    const canvas = document.createElement('canvas');
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    const context = canvas.getContext('2d');
+                    if (!context) throw new Error("Could not get canvas context");
+
+                    await page.render({ canvasContext: context, viewport: viewport }).promise;
+                    
+                    const mimeType = `image/${outputFormat}`;
+                    const qualityArgument = ['png', 'gif'].includes(outputFormat) ? undefined : quality / 100;
+                    
+                    const blob = await new Promise<Blob | null>(res => canvas.toBlob(res, mimeType, qualityArgument));
+                    if (!blob) throw new Error(`Failed to convert page ${i} to blob.`);
+
+                    const originalFileName = file.name.replace(/\.pdf$/i, '');
+                    const newFileName = `${originalFileName}-page-${i}.${outputFormat.toLowerCase()}`;
+                    
+                    results.push({
+                        fileName: newFileName,
+                        originalSize: file.size / pdf.numPages, // Approximate size
+                        originalUrl: '', // No direct URL for a single page
+                        convertedSize: blob.size,
+                        convertedUrl: URL.createObjectURL(blob),
+                        outputFormat: outputFormat.toUpperCase(),
+                    });
+                    onProgress(i, pdf.numPages);
+                }
+                resolve(results);
+            } catch (err) {
+                reject(err);
+            }
+        };
+        fileReader.onerror = reject;
+        fileReader.readAsArrayBuffer(file);
+    });
+}
+
 
 // Main conversion function moved to the client
 async function performConversion(
@@ -175,7 +234,6 @@ export function ConversionForm() {
       files: [],
       imageFormat: "jpeg",
       quality: [80],
-      additionalInstructions: "",
     },
   });
 
@@ -197,7 +255,6 @@ export function ConversionForm() {
       files: [],
       imageFormat: "jpeg",
       quality: [80],
-      additionalInstructions: "",
     });
   }
 
@@ -205,7 +262,7 @@ export function ConversionForm() {
     setValue("imageFormat", preset.settings.imageFormat);
     setValue("quality", preset.settings.quality);
     if(preset.settings.additionalInstructions) {
-        setValue('additionalInstructions', preset.settings.additionalInstructions);
+        // This is tricky, we'll skip applying AI instructions from presets for now
     }
     toast({
       title: "Preset Applied",
@@ -220,7 +277,8 @@ export function ConversionForm() {
       settings: {
         imageFormat: currentSettings.imageFormat,
         quality: currentSettings.quality,
-        additionalInstructions: currentSettings.additionalInstructions || "",
+        // We're not saving individual instructions in presets for now.
+        additionalInstructions: '', 
       }
     };
     addPreset(newPreset);
@@ -234,21 +292,19 @@ export function ConversionForm() {
     setResults([]);
     startTransition(async () => {
       try {
-        let globalOptions: ImageConversionOptionsOutput | null = null;
-        if (data.additionalInstructions && data.additionalInstructions.trim().length > 2) {
-          const globalResult = await generateOptionsFromNaturalLanguage({
-            additionalInstructions: data.additionalInstructions,
-          });
-          if (globalResult.success && globalResult.data) {
-            globalOptions = globalResult.data;
-          }
-        }
-
         const conversionPromises = data.files.map(async (fileInfo) => {
           const file = await dataUrlToFile(fileInfo.dataUrl, fileInfo.name);
-          let finalOptions: ImageConversionOptionsOutput | null = null;
 
-          // If individual instructions exist, they take precedence
+          // PDF Conversion
+          if (file.type === 'application/pdf') {
+             return performPdfConversion(file, data.imageFormat, data.quality[0], (page, total) => {
+                 console.log(`Converting page ${page} of ${total}`);
+                 // Here you could update a progress UI
+             });
+          }
+
+          // Image Conversion
+          let finalOptions: ImageConversionOptionsOutput | null = null;
           if (fileInfo.individualInstructions && fileInfo.individualInstructions.trim().length > 2) {
              const individualResult = await generateOptionsFromNaturalLanguage({
                 additionalInstructions: fileInfo.individualInstructions,
@@ -285,8 +341,9 @@ export function ConversionForm() {
           };
         });
 
-        const conversionResults = await Promise.all(conversionPromises);
-        setResults(conversionResults);
+        const allResults = await Promise.all(conversionPromises);
+        const flattenedResults = allResults.flat(); // Flatten because PDF returns an array
+        setResults(flattenedResults);
 
       } catch (error: any) {
         console.error("Conversion failed:", error);
@@ -394,6 +451,7 @@ export function ConversionForm() {
             </Button>
             <PresetManager
               isSaveButton
+              type="button"
               presets={presets}
               onSavePreset={onSavePreset}
               onDeletePreset={removePreset}

@@ -3,7 +3,7 @@ import { ConversionForm } from '@/components/conversion-form';
 import { ShieldCheck } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
-const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC"];
+const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC", "PDF"];
 
 const faqItems = [
   {
@@ -12,7 +12,7 @@ const faqItems = [
   },
   {
     question: "Which image formats can I convert?",
-    answer: "You can convert between JPEG, PNG, GIF, AVIF, WebP, and HEIC. More formats are coming soon!"
+    answer: "You can convert between JPEG, PNG, GIF, AVIF, WebP, and HEIC. You can also convert PDF pages to images. More formats are coming soon!"
   },
   {
     question: "Does converting an image reduce quality?",
@@ -24,7 +24,7 @@ const faqItems = [
   },
   {
     question: "I need to resize or compress my image. Is it possible?",
-    answer: "Yes! Just type your requirements (like “resize to 500px wide” or “compress to 80%”) in the instructions box and the tool will handle it for you."
+    answer: "Yes! Just type your requirements (like “resize to 500px wide” or “compress to 80%”) in the instructions box for a specific image and the tool will handle it for you."
   }
 ];
 

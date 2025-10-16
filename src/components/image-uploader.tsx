@@ -22,8 +22,8 @@ interface ImageUploaderProps {
   setValue: UseFormSetValue<ConversionFormValues>;
 }
 
-const ALLOWED_FILE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/gif"];
-const formatBadges = ["JPEG", "PNG", "WebP", "GIF", "HEIC"];
+const ALLOWED_FILE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/gif", "application/pdf"];
+const formatBadges = ["JPEG", "PNG", "WebP", "GIF", "HEIC", "PDF"];
 
 function formatBytes(bytes: number) {
     if (bytes === 0) return '0 Bytes';
@@ -174,7 +174,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
                                                 <GripVertical className="h-5 w-5" />
                                             </div>
                                             <Image
-                                                src={field.dataUrl}
+                                                src={field.type === 'application/pdf' ? '/pdf-icon.png' : field.dataUrl} // Use a placeholder for PDFs
                                                 alt={field.name}
                                                 width={64}
                                                 height={64}
@@ -189,6 +189,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
                                                       {...control.register(`files.${index}.individualInstructions`)}
                                                       placeholder="Individual AI instructions..."
                                                       className="pl-8 h-8 text-xs pr-8"
+                                                      disabled={field.type === 'application/pdf'} // Disable for PDFs
                                                     />
                                                 </div>
                                             </div>

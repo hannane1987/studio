@@ -41,10 +41,9 @@ export type FileWithInstructions = z.infer<typeof fileSchema>;
 export const conversionFormSchema = z.object({
   files: z
     .array(fileSchema)
-    .nonempty({ message: "Please upload at least one image." }),
+    .nonempty({ message: "Please upload at least one image or PDF." }),
   imageFormat: z.string().default("png"),
   quality: z.array(z.number()).default([80]),
-  additionalInstructions: z.string().optional(),
 });
 export type ConversionFormValues = z.infer<typeof conversionFormSchema>;
 

@@ -22,7 +22,7 @@ interface ImageUploaderProps {
   setValue: UseFormSetValue<ConversionFormValues>;
 }
 
-const ALLOWED_FILE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/gif", "application/pdf"];
+const ALLOWED_FILE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "application/pdf"];
 const formatBadges = ["JPEG", "PNG", "WebP", "GIF", "HEIC", "PDF"];
 
 function formatBytes(bytes: number) {
@@ -47,7 +47,15 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
       const invalidFiles: string[] = [];
 
       Array.from(selectedFiles).forEach((file) => {
-        if (ALLOWED_FILE_TYPES.includes(file.type) || file.name.toLowerCase().endsWith('.heic')) {
+        const fileType = file.type.toLowerCase();
+        const fileName = file.name.toLowerCase();
+        
+        // Handle inconsistent HEIC mime types
+        if (fileType === 'image/heic' || fileType === 'image/heif' || fileName.endsWith('.heic') || fileName.endsWith('.heif')) {
+          // Create a new File object with a consistent type to avoid issues downstream
+          const heicFile = new File([file], file.name, { type: 'image/heic' });
+          newFiles.push(heicFile);
+        } else if (ALLOWED_FILE_TYPES.includes(fileType)) {
           newFiles.push(file);
         } else {
           invalidFiles.push(file.name);
@@ -134,7 +142,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
         <input
           ref={fileInputRef}
           type="file"
-          accept={ALLOWED_FILE_TYPES.join(",")}
+          accept={[...ALLOWED_FILE_TYPES, ".heic", ".heif"].join(",")}
           multiple
           className="hidden"
           onChange={(e) => handleFileChange(e.target.files)}

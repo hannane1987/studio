@@ -20,7 +20,7 @@ export function SiteFooter() {
           <Link href="/terms" className="hover:underline">
             Terms of Service
           </Link>
-           <button onClick={() => openFeedbackModal('Bug')} className="hover:underline">Report a bug or suggest a feature</button>
+           <button onClick={() => openFeedbackModal('Bug')} className="hover:underline">Report or Suggest</button>
           <a href="https://buymeacoffee.com/midoy" target="_blank" rel="noopener noreferrer" className="hover:underline">
             Buy me a coffee ☕
           </a>

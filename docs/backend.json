@@ -150,6 +150,26 @@
         "email",
         "creationTimestamp"
       ]
+    },
+    "Preset": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Preset",
+      "type": "object",
+      "description": "Represents a user-saved or public conversion preset.",
+      "properties": {
+        "name": { "type": "string" },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "imageFormat": { "type": "string" },
+            "quality": { "type": "array", "items": { "type": "number" } },
+            "additionalInstructions": { "type": "string" }
+          },
+          "required": ["imageFormat", "quality"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "settings", "createdAt"]
     }
   },
   "auth": {
@@ -167,12 +187,9 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user profile information. The 'userId' parameter identifies the user. All documents in this collection share the same security requirements: only the authenticated user (or an admin role which is out of scope) can read/write their profile.",
+          "description": "Stores user profile information.",
           "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            }
+            { "name": "userId", "description": "The unique identifier of the user." }
           ]
         }
       },
@@ -180,19 +197,23 @@
         "path": "/users/{userId}/conversionEvents/{eventId}",
         "definition": {
           "entityName": "ConversionEvent",
-          "schema": {
-            "$ref": "#/backend/entities/ConversionEvent"
-          },
-          "description": "Stores conversion events for each user. The 'userId' parameter identifies the user, and the 'eventId' parameter identifies the conversion event. All documents in this subcollection share the same security requirements: only the authenticated user (or an admin role which is out of scope) can read/write their conversion events.",
+          "schema": { "$ref": "#/backend/entities/ConversionEvent" },
+          "description": "Stores conversion events for each user.",
           "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            },
-            {
-              "name": "eventId",
-              "description": "The unique identifier of the conversion event."
-            }
+            { "name": "userId", "description": "The unique identifier of the user." },
+            { "name": "eventId", "description": "The unique identifier of the conversion event." }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/presets/{presetId}",
+        "definition": {
+          "entityName": "Preset",
+          "schema": { "$ref": "#/backend/entities/Preset" },
+          "description": "Stores user-specific conversion presets.",
+          "params": [
+            { "name": "userId", "description": "The unique identifier of the user." },
+            { "name": "presetId", "description": "The unique identifier of the preset." }
           ]
         }
       },
@@ -200,19 +221,25 @@
         "path": "/feedback/{feedbackId}",
         "definition": {
           "entityName": "Feedback",
-          "schema": {
-            "$ref": "#/backend/entities/Feedback"
-          },
-          "description": "Stores user-submitted bug reports, feature requests, and feedback. This collection is writeable by any user but should be read-only for non-admins.",
+          "schema": { "$ref": "#/backend/entities/Feedback" },
+          "description": "Stores user-submitted bug reports, feature requests, and feedback.",
           "params": [
-            {
-              "name": "feedbackId",
-              "description": "The unique identifier of the feedback entry."
-            }
+            { "name": "feedbackId", "description": "The unique identifier of the feedback entry." }
           ]
+        }
+      },
+      {
+        "path": "/public_presets/{presetId}",
+        "definition": {
+            "entityName": "Preset",
+            "schema": { "$ref": "#/backend/entities/Preset" },
+            "description": "A collection of public, read-only presets available to all users.",
+            "params": [
+                { "name": "presetId", "description": "The unique identifier of the public preset." }
+            ]
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to efficiently store user data and conversion events while prioritizing security and scalability. User data is stored under `/users/{userId}`. Conversion events associated with each user are stored in a subcollection `/users/{userId}/conversionEvents/{eventId}`. This structure is chosen because it is highly secure and makes ownership-based security rules simple and efficient.\n\n**Authorization Independence:** The structure ensures authorization independence as each `ConversionEvent` is nested under the corresponding `User` document. Access control is enforced at the `User` and `ConversionEvent` level based on the `userId`. There is no need to `get()` data from other collections to validate access. The `userId` in `ConversionEvent` is technically redundant, but required for clarity and to facilitate potential future use cases.\n\n**QAPs:** Secure `list` operations are achieved by storing conversion events within user-specific subcollections. Rules can easily restrict access to conversion events based on the authenticated user's ID (`request.auth.uid`). Segregation of data based on ownership simplifies rules and prevents unauthorized access. The path-based ownership (`/users/{userId}/conversionEvents/{eventId}`) model ensures that only the user has access to their own conversion events. There are no shared collections; thus, no need for complex filtering in rules."
+    "reasoning": "The Firestore structure is designed to efficiently store user data, presets, and conversion events while prioritizing security and scalability. User-specific data (presets, conversion events) is stored in subcollections under `/users/{userId}`. This structure makes ownership-based security rules simple and efficient. The `/feedback` collection is separate to allow write access for all users, including anonymous ones. The `/public_presets` collection is added for globally available presets, with read-only access for all users."
   }
 }

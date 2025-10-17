@@ -29,7 +29,7 @@ export function usePresets() {
 
   // Load local presets from localStorage on mount for anonymous users
   useEffect(() => {
-    if (!user) {
+    if (!user && !isUserLoading) {
       try {
         const item = window.localStorage.getItem(LOCAL_STORAGE_KEY);
         if (item) {
@@ -42,32 +42,27 @@ export function usePresets() {
         console.error("Failed to load presets from localStorage", error);
       }
     }
-  }, [user]);
+  }, [user, isUserLoading]);
 
   // Firestore query for authenticated users.
-  // CRITICAL: This query is only defined if the user is authenticated.
+  // CRITICAL: This query is only defined if the user is authenticated and auth is not loading.
   const presetsQuery = useMemoFirebase(() => {
-    if (firestore && user?.uid) {
-      return query(collection(firestore, `users/${user.uid}/presets`));
+    if (isUserLoading || !user || !firestore) {
+      return null; // Return null during auth loading or if not authenticated.
     }
-    return null; // Return null for anonymous users or when auth is loading.
-  }, [firestore, user]);
+    return query(collection(firestore, `users/${user.uid}/presets`));
+  }, [firestore, user, isUserLoading]);
 
   const { data: firestorePresets, isLoading: isFirestoreLoading } = useCollection<Preset>(presetsQuery);
 
   const presets = useMemo(() => {
-    // If auth is loading, or if we're an anonymous user and local storage hasn't loaded, we have no presets yet.
-    if ((isUserLoading && !user) || (!user && localPresets.length === 0)) {
-        return defaultPresets;
-    }
-
     const userPresets = user ? firestorePresets : localPresets;
     const combined = [...defaultPresets, ...(userPresets || [])];
     const uniquePresets = Array.from(new Map(combined.map(p => [p.name, p])).values());
     return uniquePresets;
-  }, [user, isUserLoading, firestorePresets, localPresets]);
+  }, [user, firestorePresets, localPresets]);
   
-  const isLoading = user ? isFirestoreLoading : false;
+  const isLoading = isUserLoading || (user ? isFirestoreLoading : false);
 
   const addPreset = useCallback(async (newPreset: Preset) => {
     if (user) {

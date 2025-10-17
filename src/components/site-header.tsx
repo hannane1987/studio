@@ -10,11 +10,17 @@ import { useUser } from '@/firebase';
 import { Badge } from './ui/badge';
 import { useState } from 'react';
 import { ProBetaModal } from './pro-beta-modal';
+import { logAnalyticsEventAction } from '@/lib/actions';
 
 export function SiteHeader() {
   const pathname = usePathname();
   const { user } = useUser();
   const [isProModalOpen, setIsProModalOpen] = useState(false);
+
+  const handleProClick = () => {
+    logAnalyticsEventAction({ feature: 'pro-nav-click' });
+    setIsProModalOpen(true);
+  }
 
   const navItems = [
     { href: '/', label: 'Home' },
@@ -52,7 +58,7 @@ export function SiteHeader() {
             ))}
              <div
               className="hidden sm:flex items-center gap-2 cursor-pointer transition-colors hover:text-foreground/80 text-foreground/60"
-              onClick={() => setIsProModalOpen(true)}
+              onClick={handleProClick}
             >
               <Sparkles className="h-4 w-4 text-primary" />
               <span>Pro</span>
@@ -70,5 +76,3 @@ export function SiteHeader() {
     </>
   );
 }
-
-    

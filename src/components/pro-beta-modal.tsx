@@ -106,7 +106,7 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
                     Pro (Beta) may use a secure cloud processor; your files remain private and are auto-deleted after processing. Details will be shown before any job runs.
                 </p>
             </div>
-            <Link href="/about" className="text-primary hover:underline font-medium">Learn more about our roadmap</Link>
+            <Link href="/pro" className="text-primary hover:underline font-medium">Learn more about our roadmap</Link>
         </DialogFooter>
       </DialogContent>
     </Dialog>

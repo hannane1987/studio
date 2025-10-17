@@ -13,6 +13,7 @@ import { PdfOptimizer } from "./pdf-optimizer";
 import { cn } from "@/lib/utils";
 import { ProUpsellBanner } from "./pro-upsell-banner";
 import { useState } from "react";
+import { ProBetaModal } from "./pro-beta-modal";
 
 interface ConversionResultsProps {
   results: ConversionResult[];
@@ -142,7 +143,7 @@ export function ConversionResults({ results, onReset }: ConversionResultsProps) 
 
   return (
     <div className="space-y-6">
-        <ProUpsellBanner onLearnMore={() => setIsProModalOpen(true)} />
+        {showUpsell && <ProUpsellBanner onLearnMore={() => setIsProModalOpen(true)} />}
         <div className="flex justify-center gap-4">
             {results.length > 1 && !isSinglePdfResult && (
                 <Button onClick={handleDownloadAll} variant="secondary">
@@ -163,6 +164,7 @@ export function ConversionResults({ results, onReset }: ConversionResultsProps) 
           <ResultCard key={index} result={result} />
         ))}
       </div>
+      <ProBetaModal isOpen={isProModalOpen} onClose={() => setIsProModalOpen(false)} />
     </div>
   );
 }

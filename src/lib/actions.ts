@@ -53,11 +53,11 @@ export async function saveBugReportAction(payload: z.infer<typeof bugReportPaylo
             createdAt: serverTimestamp(),
         };
 
-        const docRef = await addDoc(collection(firestore, "bugs"), reportData);
+        const docRef = await addDoc(collection(firestore, "feedback"), reportData);
         
         return { success: true, id: docRef.id };
     } catch (error) {
-        console.error("Failed to save bug report:", error);
+        console.error("Failed to save feedback:", error);
         return { success: false, error: error instanceof Error ? error.message : "An unknown error occurred." };
     }
 }

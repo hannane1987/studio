@@ -197,7 +197,7 @@
         }
       },
       {
-        "path": "/bugs/{bugId}",
+        "path": "/feedback/{feedbackId}",
         "definition": {
           "entityName": "Feedback",
           "schema": {
@@ -206,7 +206,7 @@
           "description": "Stores user-submitted bug reports, feature requests, and feedback. This collection is writeable by any user but should be read-only for non-admins.",
           "params": [
             {
-              "name": "bugId",
+              "name": "feedbackId",
               "description": "The unique identifier of the feedback entry."
             }
           ]

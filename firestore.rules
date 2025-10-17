@@ -1,144 +1,158 @@
 /**
- * @fileoverview Firestore Security Rules for Smart Image Converter.
+ * @fileoverview Firestore Security Rules for the Smart Image Converter application.
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for user-specific data
- * while allowing public read access to shared resources and write access to feedback.
+ * This ruleset enforces a user-ownership model for user-specific data and allows authenticated users to write feedback and analytics events. Public presets are read-only.
  *
  * Data Structure:
  * - /users/{userId}: Stores user profile information.
  * - /users/{userId}/conversionEvents/{eventId}: Stores conversion events for each user.
  * - /users/{userId}/presets/{presetId}: Stores user-specific conversion presets.
- * - /feedback/{feedbackId}: Stores user-submitted feedback.  All users can submit feedback.
- * - /public_presets/{presetId}: Stores public conversion presets.  These are read-only for all users.
+ * - /feedback/{feedbackId}: Stores user-submitted feedback.
+ * - /public_presets/{presetId}: Stores public, read-only presets.
+ * - /analyticsEvents/{eventId}: Stores privacy-first analytics events.
  *
  * Key Security Decisions:
- * - Users can only read and write their own user documents and associated subcollections.
- * - Public presets are readable by everyone but not writable.
- * - Any signed-in user can create feedback.
+ * - Users can only read/write their own data under their /users/{userId} path.
+ * - All authenticated users, including anonymous, can submit feedback and analytics events.
+ * - Public presets are readable by everyone but only writeable by admins (not implemented in this version).
+ * - Listing of documents is only allowed for user-owned subcollections. Top-level collections cannot be listed.
  *
  * Denormalization for Authorization:
- *  - User-specific data is nested under `/users/{userId}` to simplify ownership checks.
- *  - Feedback documents include a `userId` field for potential future moderation.
- *
- * Structural Segregation:
- * - Public presets are stored in a separate top-level collection (/public_presets) to enable public read access
- *   without compromising the security of user-specific presets.
+ * - The userId is stored within the /analyticsEvents documents to ensure the rule can verify ownership.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Secure user profile information.
+     * @description Allows access to user profile information.
      * @path /users/{userId}
-     * @allow (create) Authenticated user can create their own user document if the userId matches their auth UID.
-     * @allow (get, list, update, delete) Authenticated user can only access their own user document.
-     * @deny (create) If the userId does not match the authenticated user's UID.
-     * @deny (get, list, update, delete) If the authenticated user is not the owner of the document.
-     * @principle Enforces document ownership for all operations.
+     * @allow (create) If the user's auth UID matches the userId.
+     * @deny (create) If the user's auth UID does not match the userId.
+     * @allow (get, update, delete) If the user's auth UID matches the userId and the document exists.
+     * @deny (get, update, delete) If the user's auth UID does not match the userId or the document does not exist.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
       function isOwner(userId) {
         return request.auth != null && request.auth.uid == userId;
       }
+
       function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
+          return isOwner(userId) && resource != null;
       }
-      allow get: if isOwner(userId);
-      allow list: if false;
+
       allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow get: if isExistingOwner(userId);
+      allow list: if false;
       allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Secure conversion events for each user.
+     * @description Allows access to conversion events for each user.
      * @path /users/{userId}/conversionEvents/{eventId}
-     * @allow (create) Authenticated user can create conversion events under their user document.
-     * @allow (get, list, update, delete) Authenticated user can only access conversion events under their own user document.
-     * @deny (create, get, list, update, delete) If the authenticated user is not the owner of the parent user document.
-     * @principle Restricts access to a user's own conversion events.
+     * @allow (create) If the user's auth UID matches the userId.
+     * @deny (create) If the user's auth UID does not match the userId.
+     * @allow (get, update, delete) If the user's auth UID matches the userId and the document exists.
+     * @deny (get, update, delete) If the user's auth UID does not match the userId or the document does not exist.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
      */
     match /users/{userId}/conversionEvents/{eventId} {
       function isOwner(userId) {
         return request.auth != null && request.auth.uid == userId;
       }
-       function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && request.resource.data.userId == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(userId);
-    }
 
-    /**
-     * @description Secure user-specific conversion presets.
-     * @path /users/{userId}/presets/{presetId}
-     * @allow (create) Authenticated user can create presets under their user document.
-     * @allow (get, list, update, delete) Authenticated user can only access presets under their own user document.
-     * @deny (create, get, list, update, delete) If the authenticated user is not the owner of the parent user document.
-     * @principle Restricts access to a user's own presets.
-     */
-    match /users/{userId}/presets/{presetId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
+       function isExistingOwner(userId) {
+          return isOwner(userId) && resource != null;
       }
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
+
       allow create: if isOwner(userId);
+      allow get: if isExistingOwner(userId);
+      allow list: if isOwner(userId);
       allow update: if isExistingOwner(userId);
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Allow any signed-in user to submit feedback.
+     * @description Allows access to user-specific conversion presets.
+     * @path /users/{userId}/presets/{presetId}
+     * @allow (create) If the user's auth UID matches the userId.
+     * @deny (create) If the user's auth UID does not match the userId.
+     * @allow (get, update, delete) If the user's auth UID matches the userId and the document exists.
+     * @deny (get, update, delete) If the user's auth UID does not match the userId or the document does not exist.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
+     */
+    match /users/{userId}/presets/{presetId} {
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+       function isExistingOwner(userId) {
+          return isOwner(userId) && resource != null;
+      }
+
+      allow create: if isOwner(userId);
+      allow get: if isExistingOwner(userId);
+      allow list: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Allows any authenticated user to submit feedback.
      * @path /feedback/{feedbackId}
-     * @allow (create) Any signed-in user can create a feedback document.
-     * @allow (get, list) Anyone can read submitted feedback.
-     * @deny (update, delete) Only admins can update or delete feedback.
-     * @principle Allows open feedback submission while restricting modification.
+     * @allow (create) If the user is signed in.
+     * @deny (create) If the user is not signed in.
+     * @allow (get) If true
+     * @deny (update, delete) Always deny updates and deletes.
+     * @principle Allows write access for all authenticated users.
      */
     match /feedback/{feedbackId} {
       function isSignedIn() {
         return request.auth != null;
       }
-      allow get, list: if true;
       allow create: if isSignedIn();
-      allow update, delete: if false;
+      allow get: if true;
+      allow list: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
     /**
-     * @description Public, read-only presets available to all users.
+     * @description Allows read-only access to public presets.
      * @path /public_presets/{presetId}
-     * @allow (get, list) Anyone can read public presets.
-     * @deny (create, update, delete) No one can create, update, or delete public presets through the client.
-     * @principle Provides public read access to shared presets.
+     * @allow (get, list) Always allow reads.
+     * @deny (create, update, delete) Always deny writes.
+     * @principle Allows public read access to the collection.
      */
     match /public_presets/{presetId} {
-      allow get, list: if true;
-      allow create, update, delete: if false;
+      allow get: if true;
+      allow list: if true;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
-   /**
-     * @description Allow any signed-in user to submit analytics events.
-     * @path /analyticsEvents
-     * @allow (create) Any signed-in user can create an analytics event.
-     * @deny (get, list, update, delete) No one can get, list, update, or delete analytics events through the client.
-     * @principle Allows open analytics event submission while restricting modification.
+    /**
+     * @description Allows any authenticated user to create analytics events, enforcing userId consistency.
+     * @path /analyticsEvents/{eventId}
+     * @allow (create) If the user is signed in and the userId in the data matches the auth UID.
+     * @deny (create) If the user is not signed in or the userId does not match the auth UID.
+     * @allow (get) If true
+     * @deny (list, update, delete) Always deny listing, updates, and deletes.
+     * @principle Allows write access for all authenticated users, enforcing userId consistency.
      */
-    match /analyticsEvents {
+    match /analyticsEvents/{eventId} {
       function isSignedIn() {
         return request.auth != null;
       }
-      allow get, list: if false;
-      allow create: if isSignedIn();
-      allow update, delete: if false;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow get: if true;
+      allow list: if false;
+      allow update: if false;
+      allow delete: if false;
     }
   }
 }

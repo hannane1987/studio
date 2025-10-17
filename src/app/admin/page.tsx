@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser } from '@/firebase';
@@ -6,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { ADMIN_UIDS } from '@/lib/admins';
 import { Loader2 } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { FeedbackDashboard } from '@/components/admin/feedback-dashboard';
 
 export default function AdminPage() {
   const { user, isUserLoading } = useUser();
@@ -40,20 +39,8 @@ export default function AdminPage() {
         </p>
       </section>
 
-      <section className="mx-auto mt-12 max-w-4xl">
-        <Card>
-          <CardHeader>
-            <CardTitle>Feedback Submissions</CardTitle>
-            <CardDescription>
-              This is where user feedback will be displayed. Functionality coming soon.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-center text-muted-foreground py-12">
-              Feedback management panel is under construction.
-            </div>
-          </CardContent>
-        </Card>
+      <section className="mx-auto mt-12 max-w-7xl">
+        <FeedbackDashboard />
       </section>
     </div>
   );

@@ -11,12 +11,15 @@ import { collection } from 'firebase/firestore';
 import { Badge } from './ui/badge';
 import { useState } from 'react';
 import { ProBetaModal } from './pro-beta-modal';
+import { ADMIN_UIDS } from '@/lib/admins';
 
 export function SiteHeader() {
   const pathname = usePathname();
   const { user } = useUser();
   const [isProModalOpen, setIsProModalOpen] = useState(false);
   const firestore = useFirestore();
+  
+  const isAdmin = user && ADMIN_UIDS.includes(user.uid);
 
   const handleProClick = () => {
     if (firestore) {
@@ -41,6 +44,10 @@ export function SiteHeader() {
     navItems.push({ href: '/history/', label: 'History' });
   }
 
+  if (isAdmin) {
+    navItems.push({ href: '/admin/', label: 'Admin' });
+  }
+
   return (
     <>
       <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -58,7 +65,8 @@ export function SiteHeader() {
                 href={item.href}
                 className={cn(
                   'hidden sm:block transition-colors hover:text-foreground/80',
-                  pathname === item.href ? 'text-foreground' : 'text-foreground/60'
+                  pathname.startsWith(item.href) && item.href !== '/' || pathname === item.href ? 'text-foreground' : 'text-foreground/60',
+                   item.href === '/admin/' && 'text-primary hover:text-primary/80 font-bold'
                 )}
               >
                 {item.label}

@@ -68,6 +68,28 @@ export async function logConversionEventAction(
   }
 }
 
+export async function logAnalyticsEventAction(
+    data: { feature: string, details?: Record<string, any> }
+  ) {
+    try {
+      const { firestore } = initializeFirebase();
+      const userId = await getUserId();
+  
+      const eventData = {
+        ...data,
+        userId: userId, // Can be null for anonymous users
+        timestamp: serverTimestamp(),
+        route: headers().get('referer') || 'unknown',
+      };
+  
+      // Use a different collection for general analytics
+      const collectionRef = collection(firestore, `analyticsEvents`);
+      addDocumentNonBlocking(collectionRef, eventData);
+  
+    } catch (error) {
+      console.error("Failed to log analytics event:", error);
+    }
+  }
 
 export async function savePresetAction(data: z.infer<typeof presetSchema>) {
   try {
@@ -114,3 +136,5 @@ export async function deletePresetAction(presetId: string) {
     return { success: false, error: error instanceof Error ? error.message : "Failed to delete preset." };
   }
 }
+
+    

@@ -11,6 +11,8 @@ import type { ConversionResult } from "@/lib/types";
 import { Badge } from "./ui/badge";
 import { PdfOptimizer } from "./pdf-optimizer";
 import { cn } from "@/lib/utils";
+import { ProUpsellBanner } from "./pro-upsell-banner";
+import { useState } from "react";
 
 interface ConversionResultsProps {
   results: ConversionResult[];
@@ -128,15 +130,19 @@ function ResultCard({ result }: { result: ConversionResult }) {
 }
 
 export function ConversionResults({ results, onReset }: ConversionResultsProps) {
-  
+  const [isProModalOpen, setIsProModalOpen] = useState(false);
+
   const handleDownloadAll = () => {
     downloadAsZip(results);
   };
 
   const isSinglePdfResult = results.length === 1 && results[0].outputFormat === 'PDF';
+  const showUpsell = results.some(r => r.sourceType === 'psd' || r.sourceType === 'dxf');
+
 
   return (
     <div className="space-y-6">
+        <ProUpsellBanner onLearnMore={() => setIsProModalOpen(true)} />
         <div className="flex justify-center gap-4">
             {results.length > 1 && !isSinglePdfResult && (
                 <Button onClick={handleDownloadAll} variant="secondary">
@@ -160,3 +166,5 @@ export function ConversionResults({ results, onReset }: ConversionResultsProps) 
     </div>
   );
 }
+
+    

@@ -32,7 +32,7 @@ export type FileWithInstructions = z.infer<typeof fileSchema>;
 
 export type ConversionResult = {
   fileName: string;
-  sourceType: 'image' | 'pdf';
+  sourceType: 'image' | 'pdf' | 'psd' | 'dxf';
   originalSize?: number; // Optional for PDFs
   originalUrl?: string; // Optional for PDFs
   originalPage?: number; // Optional for images
@@ -75,3 +75,5 @@ export const presetSchema = z.object({
 });
 
 export type Preset = z.infer<typeof presetSchema>;
+
+    

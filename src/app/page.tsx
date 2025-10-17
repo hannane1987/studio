@@ -1,12 +1,23 @@
 
+'use client';
+
+import { useState } from 'react';
 import { ConversionForm } from '@/components/conversion-form';
-import { Lock } from 'lucide-react';
+import { Lock, Sparkles } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
+import { ProBetaModal } from '@/components/pro-beta-modal';
+import { logAnalyticsEventAction } from '@/lib/actions';
+import { cn } from "@/lib/utils";
 
 const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC", "PDF", "PSD", "DXF"];
+const proFormats = ["PSD Pro", "DWG/DXF Pro"];
 
 const faqItems = [
+  {
+    question: "What's 'Pro (Beta)'?",
+    answer: "Pro (Beta) is a preview of our upcoming powerful, server-side conversion engine for professionals. It’s designed for large files and complex formats that can't be handled in the browser. Pricing will always be shown upfront with a guaranteed quote before you commit to a job."
+  },
   {
     question: "Is my image ever uploaded to a server or stored?",
     answer: "No—your images are converted instantly and privately, directly in your browser. Files never leave your device."
@@ -16,8 +27,12 @@ const faqItems = [
     answer: "You can convert between JPEG, PNG, GIF, AVIF, WebP, and HEIC. You can also convert PDF pages to images and import basic PSD and DXF files. More formats are coming soon!"
   },
   {
-    question: "Do you support PSD and DXF files?",
-    answer: <>Yes, support for both is in beta. For PSD, we recommend files under 100MB in RGB/8-bit format, as CMYK, 16-bit, and very large files may not work. For DXF, only 2D entities are supported. Like all other files, your PSDs and DXFs are processed locally on your device for privacy. You can download sample files to test: <a href="https://www.google.com/search?q=sample+psd+file" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Sample PSD</a> / <a href="https://www.google.com/search?q=sample+dxf+file" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Sample DXF</a>.</>
+    question: "Do you support large PSDs or CMYK/16-bit?",
+    answer: "Today’s free tools run client-side and work best with RGB, 8-bit PSDs under ~100 MB. Pro (Beta) will add server-side rendering for large, layer-heavy, CMYK/16-bit files—privacy-respecting and time-boxed."
+  },
+  {
+    question: "Can you handle complex DWG/DXF?",
+    answer: "2D DXF works in-browser. Pro (Beta) will add high-fidelity DWG/DXF via secure cloud processing for intricate drawings and 3D entities."
   },
   {
     question: "Does converting an image reduce quality?",
@@ -33,15 +48,40 @@ const faqItems = [
   }
 ];
 
-function FormatIcon({ format }: { format: string }) {
+function FormatIcon({ format, isPro, onProClick }: { format: string, isPro?: boolean, onProClick?: () => void }) {
   const isBeta = ['PSD', 'DXF'].includes(format);
+  const displayName = format.replace(' Pro', '');
+
+  const handleClick = () => {
+    if (isPro && onProClick) {
+      logAnalyticsEventAction({ feature: 'pro-chip-click', details: { format } });
+      onProClick();
+    }
+  }
+
   return (
-    <div className="group relative flex flex-col items-center justify-center gap-1 animate-float">
-      <div className="relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-gray-200 bg-white/80 backdrop-blur-sm shadow-sm transition-all duration-300 group-hover:scale-110 group-hover:shadow-md group-hover:border-primary/50">
-        <span className="text-lg font-bold text-gray-600">{format}</span>
-        {isBeta && (
-          <Badge variant="default" className="absolute -top-2 -right-2 text-xs px-1.5 py-0.5 h-auto">
-            Beta
+    <div 
+      className="group relative flex flex-col items-center justify-center gap-1 animate-float"
+      onClick={handleClick}
+      onMouseEnter={() => isPro && logAnalyticsEventAction({ feature: 'pro-chip-impression', details: { format } })}
+    >
+      <div className={cn(
+        "relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-gray-200 bg-white/80 backdrop-blur-sm shadow-sm transition-all duration-300 group-hover:scale-110 group-hover:shadow-md",
+        isPro ? "cursor-pointer border-primary/30 group-hover:border-primary" : "group-hover:border-primary/50"
+      )}>
+        <span className={cn(
+          "text-lg font-bold",
+          isPro ? "text-primary/80" : "text-gray-600"
+        )}>{displayName}</span>
+        {(isBeta || isPro) && (
+          <Badge 
+            variant={isPro ? "default" : "default"} 
+            className={cn(
+              "absolute -top-2 -right-2 text-xs px-1.5 py-0.5 h-auto",
+              isPro && "bg-gradient-to-r from-purple-500 to-primary"
+            )}
+          >
+            {isPro ? 'Pro' : 'Beta'}
           </Badge>
         )}
       </div>
@@ -50,6 +90,8 @@ function FormatIcon({ format }: { format: string }) {
 }
 
 export default function Home() {
+  const [isProModalOpen, setIsProModalOpen] = useState(false);
+
   return (
     <div className="container relative overflow-hidden">
       <section className="relative mx-auto flex max-w-4xl flex-col items-center gap-4 py-12 md:py-20 text-center drop-shadow-lg">
@@ -70,8 +112,16 @@ export default function Home() {
       </section>
 
       <section className="flex justify-center mb-12">
-        <div className="flex flex-wrap justify-center gap-x-6 gap-y-4">
+        <div className="flex flex-wrap justify-center items-start gap-x-6 gap-y-4">
           {supportedFormats.map(format => <FormatIcon key={format} format={format} />)}
+          <div className="w-full my-2 flex justify-center items-center gap-4">
+            <div className="flex-grow border-t border-dashed"></div>
+            <span className="text-xs text-muted-foreground font-medium flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-primary/70" /> COMING SOON
+            </span>
+            <div className="flex-grow border-t border-dashed"></div>
+          </div>
+          {proFormats.map(format => <FormatIcon key={format} format={format} isPro onProClick={() => setIsProModalOpen(true)} />)}
         </div>
       </section>
 
@@ -86,7 +136,7 @@ export default function Home() {
           Files never leave your device. 100% browser privacy.
         </p>
         <p className="text-xs text-muted-foreground">
-          PSD support is experimental. Large files (&gt;100MB), CMYK, or 16-bit images may not work.
+          PSD support is experimental. Large files (>100MB), CMYK, or 16-bit images may not work.
         </p>
         <p className="text-xs text-muted-foreground">
           DXF support is for 2D entities only. 3D objects and advanced entities may not render correctly.
@@ -106,6 +156,7 @@ export default function Home() {
           ))}
         </Accordion>
       </section>
+      <ProBetaModal isOpen={isProModalOpen} onClose={() => setIsProModalOpen(false)} />
     </div>
   );
 }

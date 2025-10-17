@@ -4,13 +4,17 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { Image as ImageIcon } from 'lucide-react';
+import { Image as ImageIcon, Sparkles } from 'lucide-react';
 import { UserNav } from './user-nav';
 import { useUser } from '@/firebase';
+import { Badge } from './ui/badge';
+import { useState } from 'react';
+import { ProBetaModal } from './pro-beta-modal';
 
 export function SiteHeader() {
   const pathname = usePathname();
   const { user } = useUser();
+  const [isProModalOpen, setIsProModalOpen] = useState(false);
 
   const navItems = [
     { href: '/', label: 'Home' },
@@ -24,32 +28,47 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container flex h-16 max-w-screen-2xl items-center">
-        <nav className="flex items-center space-x-6 text-sm font-medium">
-          <Link href="/" className="mr-6 flex items-center space-x-2">
-            <ImageIcon className="h-6 w-6" />
-            <span className="font-bold sm:inline-block text-lg">
-              RenameIT
-            </span>
-          </Link>
-          {navItems.map(item => (
-            <Link
-              key={item.label}
-              href={item.href}
-              className={cn(
-                'hidden sm:block transition-colors hover:text-foreground/80',
-                pathname === item.href ? 'text-foreground' : 'text-foreground/60'
-              )}
-            >
-              {item.label}
+    <>
+      <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="container flex h-16 max-w-screen-2xl items-center">
+          <nav className="flex items-center space-x-6 text-sm font-medium">
+            <Link href="/" className="mr-6 flex items-center space-x-2">
+              <ImageIcon className="h-6 w-6" />
+              <span className="font-bold sm:inline-block text-lg">
+                RenameIT
+              </span>
             </Link>
-          ))}
-        </nav>
-        <div className="flex flex-1 items-center justify-end space-x-4">
-          <UserNav />
+            {navItems.map(item => (
+              <Link
+                key={item.label}
+                href={item.href}
+                className={cn(
+                  'hidden sm:block transition-colors hover:text-foreground/80',
+                  pathname === item.href ? 'text-foreground' : 'text-foreground/60'
+                )}
+              >
+                {item.label}
+              </Link>
+            ))}
+             <div
+              className="hidden sm:flex items-center gap-2 cursor-pointer transition-colors hover:text-foreground/80 text-foreground/60"
+              onClick={() => setIsProModalOpen(true)}
+            >
+              <Sparkles className="h-4 w-4 text-primary" />
+              <span>Pro</span>
+              <Badge variant="secondary" className="text-xs px-1.5 py-0.5 h-auto animate-pulse">
+                Beta
+              </Badge>
+            </div>
+          </nav>
+          <div className="flex flex-1 items-center justify-end space-x-4">
+            <UserNav />
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+      <ProBetaModal isOpen={isProModalOpen} onClose={() => setIsProModalOpen(false)} />
+    </>
   );
 }
+
+    

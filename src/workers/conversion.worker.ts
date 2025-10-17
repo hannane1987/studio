@@ -317,6 +317,8 @@ self.onmessage = async (event: MessageEvent<{ type: string; payload: WorkerPaylo
                     
                     self.postMessage({ type: 'PROGRESS', payload: `Processing ${file.name}...` });
                     
+                    let sourceType: 'image' | 'pdf' | 'psd' | 'dxf' = 'image';
+
                     if (file.type === 'application/pdf') {
                         if (globalOutputFormat === 'pdf' || globalOutputFormat === 'svg') {
                             console.warn(`Skipping PDF to ${globalOutputFormat} conversion.`);
@@ -330,6 +332,11 @@ self.onmessage = async (event: MessageEvent<{ type: string; payload: WorkerPaylo
                     if (['application/photoshop', 'image/vnd.adobe.photoshop'].includes(file.type)) {
                         self.postMessage({ type: 'PROGRESS', payload: `Parsing ${file.name}...` });
                         sourceForConversion = await performPsdConversion(file);
+                        sourceType = 'psd';
+                    }
+
+                    if (file.type === 'image/vnd.dxf') {
+                        sourceType = 'dxf';
                     }
 
                     let instructionToUse = fileInfo.individualInstructions;
@@ -365,7 +372,7 @@ self.onmessage = async (event: MessageEvent<{ type: string; payload: WorkerPaylo
                         
                         const result: ConversionResult = {
                             fileName: newFileName,
-                            sourceType: 'image',
+                            sourceType,
                             originalSize: file.size,
                             convertedSize: convertedBlob.size,
                             convertedUrl: '',
@@ -390,7 +397,7 @@ self.onmessage = async (event: MessageEvent<{ type: string; payload: WorkerPaylo
                     
                     const result: ConversionResult = {
                         fileName: newFileName,
-                        sourceType: 'image',
+                        sourceType,
                         originalSize: file.size,
                         convertedSize: convertedBlob.size,
                         convertedUrl: '',
@@ -407,3 +414,5 @@ self.onmessage = async (event: MessageEvent<{ type: string; payload: WorkerPaylo
         }
     }
 };
+
+    

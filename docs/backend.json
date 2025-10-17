@@ -170,6 +170,40 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "settings", "createdAt"]
+    },
+    "AnalyticsEvent": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AnalyticsEvent",
+      "type": "object",
+      "description": "Represents a generic analytics event for user interaction tracking.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the analytics event."
+        },
+        "feature": {
+          "type": "string",
+          "description": "The feature or component the event relates to (e.g., 'pro-chip-click')."
+        },
+        "details": {
+          "type": "object",
+          "description": "A flexible object for additional event-specific data."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who triggered the event (can be anonymous)."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the event occurred."
+        },
+        "route": {
+          "type": "string",
+          "description": "The app route where the event was triggered."
+        }
+      },
+      "required": ["id", "feature", "userId", "timestamp", "route"]
     }
   },
   "auth": {
@@ -238,8 +272,21 @@
                 { "name": "presetId", "description": "The unique identifier of the public preset." }
             ]
         }
+      },
+      {
+        "path": "/analyticsEvents/{eventId}",
+        "definition": {
+          "entityName": "AnalyticsEvent",
+          "schema": { "$ref": "#/backend/entities/AnalyticsEvent" },
+          "description": "Stores privacy-first analytics events for user interaction tracking.",
+          "params": [
+            { "name": "eventId", "description": "The unique identifier for the event." }
+          ]
+        }
       }
     ],
-    "reasoning": "The Firestore structure is designed to efficiently store user data, presets, and conversion events while prioritizing security and scalability. User-specific data (presets, conversion events) is stored in subcollections under `/users/{userId}`. This structure makes ownership-based security rules simple and efficient. The `/feedback` collection is separate to allow write access for all users, including anonymous ones. The `/public_presets` collection is added for globally available presets, with read-only access for all users."
+    "reasoning": "The Firestore structure is designed to efficiently store user data, presets, and conversion events while prioritizing security and scalability. User-specific data (presets, conversion events) is stored in subcollections under `/users/{userId}`. This structure makes ownership-based security rules simple and efficient. The `/feedback` and `/analyticsEvents` collections are separate to allow write access for all authenticated users, including anonymous ones. The `/public_presets` collection is added for globally available presets, with read-only access for all users."
   }
 }
+
+    

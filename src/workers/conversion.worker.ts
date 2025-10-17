@@ -3,7 +3,6 @@
 import { readPsd, ColorMode } from 'ag-psd';
 import { jsPDF } from "jspdf";
 import * as pdfjsLib from 'pdfjs-dist';
-import DxfParser from 'dxf-parser';
 import heicConvert from 'heic-convert';
 
 import { 
@@ -12,7 +11,6 @@ import {
     type ConversionFormValues,
     type ImageConversionOptionsOutput
 } from '@/lib/types';
-import { generateOptionsFromNaturalLanguage } from '@/lib/actions';
 
 // This is a workaround for the 'self' is not defined error in web workers
 declare const self: DedicatedWorkerGlobalScope;
@@ -39,14 +37,7 @@ async function performImageToPdfConversion(files: FileWithInstructions[], qualit
             doc.addPage();
         }
         
-        const img = new Image();
-        const objectUrl = fileInfo.objectUrl;
-        img.src = objectUrl;
-        
-        await new Promise((resolve, reject) => {
-          img.onload = resolve;
-          img.onerror = reject;
-        });
+        const img = await createImageBitmap(fileInfo.file);
 
         const canvas = new OffscreenCanvas(img.width, img.height);
         const ctx = canvas.getContext('2d');
@@ -74,10 +65,13 @@ async function performImageToPdfConversion(files: FileWithInstructions[], qualit
         const y = (pageHeight - imgHeight) / 2;
 
         doc.addImage(jpegDataUrl, 'JPEG', x, y, imgWidth, imgHeight, undefined, 'FAST');
+        
+        img.close(); // Close the ImageBitmap to free memory
     }
     
     return doc.output('blob');
 }
+
 
 async function canvasToDataUrl(canvas: OffscreenCanvas, mimeType: string, quality?: number): Promise<string> {
     const blob = await canvas.convertToBlob({ type: mimeType, quality });
@@ -164,15 +158,9 @@ async function performDxfConversion(
     return new Blob([svgData], { type: 'image/svg+xml' });
   }
 
-  const img = new Image();
+  // To convert SVG to PNG, we need to create an ImageBitmap from the SVG blob
   const svgBlob = new Blob([svgData], { type: 'image/svg+xml' });
-  const url = URL.createObjectURL(svgBlob);
-
-  await new Promise((resolve, reject) => {
-    img.onload = resolve;
-    img.onerror = reject;
-    img.src = url;
-  });
+  const img = await createImageBitmap(svgBlob);
 
   let newWidth = img.width;
   let newHeight = img.height;
@@ -193,12 +181,12 @@ async function performDxfConversion(
   const canvas = new OffscreenCanvas(newWidth, newHeight);
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    URL.revokeObjectURL(url);
+    img.close();
     throw new Error('Could not get OffscreenCanvas context');
   }
   
   ctx.drawImage(img, 0, 0, newWidth, newHeight);
-  URL.revokeObjectURL(url);
+  img.close();
 
   const qualityArgument = quality / 100;
   const blob = await canvas.convertToBlob({ type: 'image/png', quality: qualityArgument });
@@ -230,7 +218,10 @@ async function performConversion(
         const ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('Could not get canvas context');
         ctx.drawImage(img, 0, 0, newWidth, newHeight);
-        return await canvas.convertToBlob({ type: `image/${outputFormat}`, quality: quality / 100 });
+        const finalBlob = await canvas.convertToBlob({ type: `image/${outputFormat}`, quality: quality / 100 });
+        img.close();
+        if (!finalBlob) throw new Error('Canvas toBlob returned null');
+        return finalBlob;
     }
     
     const imageSource = source instanceof File ? await createImageBitmap(source) : source;
@@ -255,6 +246,10 @@ async function performConversion(
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Could not get OffscreenCanvas context');
     ctx.drawImage(imageSource, 0, 0, newWidth, newHeight);
+    if (source instanceof File) {
+        imageSource.close();
+    }
+
 
     const mimeType = `image/${outputFormat}`;
     const qualityArgument = ['png', 'gif'].includes(outputFormat) ? undefined : quality / 100;
@@ -414,5 +409,3 @@ self.onmessage = async (event: MessageEvent<{ type: string; payload: WorkerPaylo
         }
     }
 };
-
-    

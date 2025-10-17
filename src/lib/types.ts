@@ -1,4 +1,3 @@
-
 import { z } from "zod";
 
 export const ImageConversionOptionsInputSchema = z.object({
@@ -75,5 +74,3 @@ export const presetSchema = z.object({
 });
 
 export type Preset = z.infer<typeof presetSchema>;
-
-    

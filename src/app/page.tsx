@@ -92,52 +92,6 @@ function FormatIcon({ format, isPro, onProClick }: { format: string, isPro?: boo
   )
 }
 
-function ProBetaBanner() {
-    const [email, setEmail] = useState('');
-    const { toast } = useToast();
-
-    const handleSubscribe = () => {
-        if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            logAnalyticsEventAction({
-                feature: 'pro-banner-notify-me-submit',
-                details: { email }
-            });
-            toast({
-                title: "You're on the list!",
-                description: "We'll notify you when Pro (Beta) is available.",
-            });
-            setEmail('');
-        } else {
-            toast({
-                variant: "destructive",
-                title: "Invalid Email",
-                description: "Please enter a valid email address.",
-            });
-        }
-    };
-
-    return (
-        <div className="mt-4 mb-8 p-4 bg-muted/50 border rounded-lg flex flex-col sm:flex-row items-center justify-center gap-4">
-            <div className="flex items-center gap-2 text-sm font-medium">
-                <Sparkles className="h-5 w-5 text-primary" />
-                <span>Get notified about Pro features:</span>
-            </div>
-            <div className="flex gap-2 w-full sm:w-auto">
-                <Input
-                    type="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="max-w-xs"
-                />
-                <Button onClick={handleSubscribe}>
-                    <Mail className="mr-2 h-4 w-4" /> Notify Me
-                </Button>
-            </div>
-        </div>
-    );
-}
-
 export default function Home() {
   const [isProModalOpen, setIsProModalOpen] = useState(false);
 
@@ -173,8 +127,6 @@ export default function Home() {
           {proFormats.map(format => <FormatIcon key={format} format={format} isPro onProClick={() => setIsProModalOpen(true)} />)}
         </div>
       </section>
-
-      <ProBetaBanner />
 
       <section className="flex justify-center">
         <div className="w-full max-w-3xl bg-card p-6 sm:p-8 md:p-10 rounded-xl shadow-lg border">

@@ -52,7 +52,7 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
   
   const handleOpenFeedback = () => {
     logAnalyticsEventAction({ feature: 'pro-modal-suggest-file-click' });
-    openFeedbackModal('Feature Suggestion');
+    openFeedbackModal('Format/Feature Request');
     onClose(); // Close the current modal
   }
 

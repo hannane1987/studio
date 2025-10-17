@@ -3,7 +3,7 @@
 
 import React, { createContext, useContext, useState, ReactNode, useCallback } from 'react';
 
-export type FeedbackCategory = 'Bug' | 'UX Issue' | 'Performance' | 'Feature Suggestion' | 'Pro Beta';
+export type FeedbackCategory = 'Bug Report' | 'UX Feedback' | 'Performance Issue' | 'Format/Feature Request';
 
 interface FeedbackContextType {
   isOpen: boolean;
@@ -18,7 +18,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [category, setCategory] = useState<FeedbackCategory | null>(null);
 
-  const openFeedbackModal = useCallback((cat: FeedbackCategory = 'Bug') => {
+  const openFeedbackModal = useCallback((cat: FeedbackCategory = 'Bug Report') => {
     setCategory(cat);
     setIsOpen(true);
   }, []);

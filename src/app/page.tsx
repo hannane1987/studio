@@ -78,7 +78,7 @@ function FormatIcon({ format, isPro, onProClick }: { format: string, isPro?: boo
         )}>{displayName}</span>
         {(isBeta || isPro) && (
           <Badge 
-            variant={isPro ? "default" : "default"} 
+            variant={isPro ? "default" : "secondary"} 
             className={cn(
               "absolute -top-2 -right-2 text-xs px-1.5 py-0.5 h-auto",
               isPro && "bg-gradient-to-r from-purple-500 to-primary"

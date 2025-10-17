@@ -37,13 +37,10 @@ const feedbackSchema = z.object({
   email: z.string().email('Please enter a valid email.').optional().or(z.literal('')),
   useCase: z.string().optional(),
 }).refine(data => {
-    if (['Bug', 'UX Issue', 'Performance'].includes(data.category)) {
+    if (['Bug Report', 'UX Feedback', 'Performance Issue'].includes(data.category)) {
         return !!data.title && data.title.length >= 3 && !!data.description && data.description.length >= 10;
     }
-    if (data.category === 'Feature Suggestion') {
-        return !!data.description && data.description.length >= 10;
-    }
-    if (data.category === 'Pro Beta') {
+    if (data.category === 'Format/Feature Request') {
         return !!data.description && data.description.length >= 10;
     }
     return true;
@@ -74,7 +71,7 @@ export function FeedbackModal() {
   const { control, register, handleSubmit, reset, watch, formState: { errors } } = useForm<FeedbackFormValues>({
     resolver: zodResolver(feedbackSchema),
     defaultValues: {
-      category: 'Bug',
+      category: 'Bug Report',
       title: '',
       description: '',
       email: '',
@@ -82,11 +79,11 @@ export function FeedbackModal() {
     },
   });
   
-  const watchedCategory = watch('category', initialCategory || 'Bug');
+  const watchedCategory = watch('category', initialCategory || 'Bug Report');
 
   useEffect(() => {
     if (isOpen) {
-        const defaultCategory = initialCategory || 'Bug';
+        const defaultCategory = initialCategory || 'Bug Report';
         reset({ category: defaultCategory, title: '', description: '', email: '', useCase: '' });
     }
   }, [isOpen, initialCategory, reset]);
@@ -129,7 +126,7 @@ export function FeedbackModal() {
     closeFeedbackModal();
     // Reset form after a delay to allow the dialog to close smoothly
     setTimeout(() => {
-        reset({ category: 'Bug', title: '', description: '', email: '', useCase: '' });
+        reset({ category: 'Bug Report', title: '', description: '', email: '', useCase: '' });
         setSubmittedTicketId(null);
     }, 300);
   };
@@ -175,16 +172,15 @@ export function FeedbackModal() {
                         name="category"
                         control={control}
                         render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value} defaultValue={initialCategory || "Bug"}>
+                            <Select onValueChange={field.onChange} value={field.value} defaultValue={initialCategory || "Bug Report"}>
                                 <SelectTrigger id="category">
                                     <SelectValue placeholder="Select a category" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="Bug">Bug Report</SelectItem>
-                                    <SelectItem value="Feature Suggestion">Format/Feature Request</SelectItem>
-                                    <SelectItem value="UX Issue">UX Feedback</SelectItem>
-                                    <SelectItem value="Performance">Performance Issue</SelectItem>
-                                    <SelectItem value="Pro Beta">Pro Beta Feedback</SelectItem>
+                                    <SelectItem value="Bug Report">Bug Report</SelectItem>
+                                    <SelectItem value="Format/Feature Request">Format/Feature Request</SelectItem>
+                                    <SelectItem value="UX Feedback">UX Feedback</SelectItem>
+                                    <SelectItem value="Performance Issue">Performance Issue</SelectItem>
                                 </SelectContent>
                             </Select>
                         )}
@@ -192,7 +188,7 @@ export function FeedbackModal() {
                     {errors.category && <p className="text-xs text-destructive">{errors.category.message}</p>}
                 </div>
                 
-                {['Bug', 'UX Issue', 'Performance'].includes(watchedCategory) && (
+                {['Bug Report', 'UX Feedback', 'Performance Issue'].includes(watchedCategory) && (
                      <>
                         <div className="space-y-2">
                             <Label htmlFor="title">Title</Label>
@@ -207,7 +203,7 @@ export function FeedbackModal() {
                     </>
                 )}
 
-                {watchedCategory === 'Feature Suggestion' && (
+                {watchedCategory === 'Format/Feature Request' && (
                     <>
                         <div className="space-y-2">
                             <Label htmlFor="description">Desired Format(s) or Feature</Label>
@@ -220,14 +216,6 @@ export function FeedbackModal() {
                         </div>
                     </>
                 )}
-                 
-                 {watchedCategory === 'Pro Beta' && (
-                    <div className="space-y-2">
-                        <Label htmlFor="description">Feedback on Pro (Beta)</Label>
-                        <Textarea id="description" {...register('description')} placeholder="Any thoughts on the upcoming Pro features, pricing, or formats you'd like to see?" />
-                        {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
-                    </div>
-                 )}
                 
                  <div className="space-y-2">
                     <Label htmlFor="email">Your Email (Optional)</Label>

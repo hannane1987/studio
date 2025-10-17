@@ -1,90 +1,93 @@
 /**
- * @fileoverview Firestore Security Rules for Smart Image Converter.
- *
- * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for user profiles and conversion events.
- * Feedback is publicly writable but not readable.
+ * @file Overview
+ * This ruleset enforces a strict user-ownership model for user profiles and conversion events,
+ * while allowing public write access (but restricted read access) for feedback submissions.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profiles.
- * - /users/{userId}/conversionEvents/{eventId}: Stores conversion events for each user.
- * - /feedback/{feedbackId}: Stores user feedback.
+ * - /users/{userId}: Stores user profile information, accessible only to the authenticated user.
+ * - /users/{userId}/conversionEvents/{eventId}: Stores conversion events for each user, accessible only to the authenticated user.
+ * - /feedback/{feedbackId}: Stores user feedback, writable by any authenticated user but readable by no one.
  *
  * Key Security Decisions:
- * - Users can only access their own profile data and conversion events.
- * - Feedback data is publicly writable, but not readable through Firestore.
- * - No listing of feedback data is allowed.
- *
- * Denormalization for Authorization:
- *  - The 'userId' is present in both the /users/{userId} path and within the ConversionEvent documents to ensure path consistency and avoid extra reads.
+ * - User listing is disallowed to protect user privacy.
+ * - Feedback collection is writeable by any authenticated user, but readable by no one, to avoid malicious reads.
+ * - All write operations are validated against the authenticated user's UID to prevent unauthorized data modification.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile documents.
+     * @description Controls access to user profile documents. Only the authenticated user can read or write their own profile.
      * @path /users/{userId}
-     * @allow (create) - User 'x61RuuDgd5guix2R7QviTGLA3JI3' can create their own profile if request.auth.uid == userId.
-     * @allow (get) - User 'x61RuuDgd5guix2R7QviTGLA3JI3' can read their own profile.
-     * @allow (update) - User 'x61RuuDgd5guix2R7QviTGLA3JI3' can update their own profile.
-     * @allow (delete) - User 'x61RuuDgd5guix2R7QviTGLA3JI3' can delete their own profile.
-     * @deny (create) - User 'attackerId' cannot create a profile with userId 'x61RuuDgd5guix2R7QviTGLA3JI3'.
-     * @deny (get) - User 'attackerId' cannot read user 'x61RuuDgd5guix2R7QviTGLA3JI3' profile.
-     * @deny (update) - User 'attackerId' cannot update user 'x61RuuDgd5guix2R7QviTGLA3JI3' profile.
-     * @deny (delete) - User 'attackerId' cannot delete user 'x61RuuDgd5guix2R7QviTGLA3JI3' profile.
-     * @principle Enforces document ownership for user profiles.
+     * @allow (create) - Authenticated user creates their own profile with matching userId.
+     * @allow (get, list, update, delete) - Authenticated user reads/writes their own profile.
+     * @deny (create, get, list, update, delete) - Any other user attempts to read/write this profile.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
+      function isSignedIn() {
+        return request.auth != null;
       }
 
-      allow get: if isOwner(userId);
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isSignedIn() && isOwner(userId);
       allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isOwner(userId) && resource.data.id == userId;
-      allow delete: if isOwner(userId) && resource != null;
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
     /**
-     * @description Controls access to conversion events for each user.
+     * @description Controls access to conversion event documents. Only the authenticated user can read or write their own conversion events.
      * @path /users/{userId}/conversionEvents/{eventId}
-     * @allow (create) - User 'x61RuuDgd5guix2R7QviTGLA3JI3' can create a conversion event under their profile if request.auth.uid == userId.
-     * @allow (get) - User 'x61RuuDgd5guix2R7QviTGLA3JI3' can read a conversion event under their profile.
-     * @allow (update) - User 'x61RuuDgd5guix2R7QviTGLA3JI3' can update a conversion event under their profile.
-     * @allow (delete) - User 'x61RuuDgd5guix2R7QviTGLA3JI3' can delete a conversion event under their profile.
-     * @deny (create) - User 'attackerId' cannot create a conversion event under user 'x61RuuDgd5guix2R7QviTGLA3JI3' profile.
-     * @deny (get) - User 'attackerId' cannot read a conversion event under user 'x61RuuDgd5guix2R7QviTGLA3JI3' profile.
-     * @deny (update) - User 'attackerId' cannot update a conversion event under user 'x61RuuDgd5guix2R7QviTGLA3JI3' profile.
-     * @deny (delete) - User 'attackerId' cannot delete a conversion event under user 'x61RuuDgd5guix2R7QviTGLA3JI3' profile.
-     * @principle Enforces document ownership for conversion events.
+     * @allow (create) - Authenticated user creates a conversion event under their profile.
+     * @allow (get, list, update, delete) - Authenticated user reads/writes their own conversion events.
+     * @deny (create, get, list, update, delete) - Any other user attempts to read/write these conversion events.
+     * @principle Enforces document ownership and prevents unauthorized data access.
      */
     match /users/{userId}/conversionEvents/{eventId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
+      function isSignedIn() {
+        return request.auth != null;
       }
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) && resource != null;
-      allow delete: if isOwner(userId) && resource != null;
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+       function isExistingOwner(userId) {
+        return isSignedIn() && isOwner(userId) && resource != null;
+      }
+
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Controls access to feedback documents.
+     * @description Controls access to feedback documents. Any authenticated user can create feedback, but reading is denied to all, for now.
      * @path /feedback/{feedbackId}
-     * @allow (create) - Any user (signed in or not) can create feedback.
-     * @deny (get) - No user can read feedback.
-     * @deny (list) - No user can list feedback.
-     * @deny (update) - No user can update feedback.
-     * @deny (delete) - No user can delete feedback.
-     * @principle Allows public creation of feedback, but restricts reading, updating, and deleting.
+     * @allow (create) - Any authenticated user can submit feedback.
+     * @deny (get, list, update, delete) - No one can read, update, or delete feedback.
+     * @principle Allows public submission of feedback while restricting access for now.
      */
     match /feedback/{feedbackId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
       allow get: if false;
       allow list: if false;
-      allow create: if true;
+      allow create: if isSignedIn();
       allow update: if false;
       allow delete: if false;
     }

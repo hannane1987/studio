@@ -171,7 +171,7 @@ export function FeedbackModal() {
                     {errors.title && <p className="text-xs text-destructive">{errors.title.message}</p>}
                 </div>
                 <div className="space-y-2">
-                    <Label htmlFor="description">Steps to Reproduce</Label>
+                    <Label htmlFor="description">Description</Label>
                     <Textarea id="description" {...register('description')} placeholder="Please describe the issue in detail..." />
                     {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
                 </div>

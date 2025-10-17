@@ -113,5 +113,3 @@ export function usePresets() {
 
   return { presets, addPreset, removePreset, isPresetLoading: isLoading };
 }
-
-    

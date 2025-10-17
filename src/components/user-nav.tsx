@@ -22,7 +22,9 @@ export function UserNav() {
   const { user, isUserLoading } = useUser();
 
   const handleSignIn = () => {
-    initiateAnonymousSignIn(auth);
+    if (!auth.currentUser) {
+      initiateAnonymousSignIn(auth);
+    }
   };
 
   const handleSignOut = () => {

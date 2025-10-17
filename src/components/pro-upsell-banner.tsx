@@ -78,5 +78,3 @@ export function ProUpsellBanner({ onLearnMore }: ProUpsellBannerProps) {
     </div>
   );
 }
-
-    

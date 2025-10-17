@@ -168,5 +168,3 @@ export function ConversionResults({ results, onReset }: ConversionResultsProps) 
     </div>
   );
 }
-
-    

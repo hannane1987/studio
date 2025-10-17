@@ -27,8 +27,9 @@ export function usePresets() {
   const firestore = useFirestore();
   const [localPresets, setLocalPresets] = useState<WithId<Preset>[]>([]);
 
-  // Load local presets from localStorage on mount for anonymous users
+  // Load local presets from localStorage on mount for anonymous/logged-out users
   useEffect(() => {
+    // Only load from localStorage if the user is definitively not logged in.
     if (!user && !isUserLoading) {
       try {
         const item = window.localStorage.getItem(LOCAL_STORAGE_KEY);
@@ -45,31 +46,37 @@ export function usePresets() {
   }, [user, isUserLoading]);
 
   // Firestore query for authenticated users.
-  // CRITICAL: This query is only defined if the user is authenticated and auth is not loading.
+  // CRITICAL: This query is only defined if the user is authenticated and not anonymous.
   const presetsQuery = useMemoFirebase(() => {
-    if (isUserLoading || !user || !firestore) {
-      return null; // Return null during auth loading or if not authenticated.
+    // DO NOT create a query if:
+    // 1. Auth is still loading (isUserLoading)
+    // 2. There is no authenticated user (user is null)
+    // 3. The user is anonymous
+    if (isUserLoading || !user || user.isAnonymous || !firestore) {
+      return null;
     }
     return query(collection(firestore, `users/${user.uid}/presets`));
   }, [firestore, user, isUserLoading]);
 
+
   const { data: firestorePresets, isLoading: isFirestoreLoading } = useCollection<Preset>(presetsQuery);
 
   const presets = useMemo(() => {
-    const userPresets = user ? firestorePresets : localPresets;
+    // Determine the source of user presets based on auth state
+    const userPresets = (user && !user.isAnonymous) ? firestorePresets : localPresets;
     const combined = [...defaultPresets, ...(userPresets || [])];
     const uniquePresets = Array.from(new Map(combined.map(p => [p.name, p])).values());
     return uniquePresets;
   }, [user, firestorePresets, localPresets]);
   
-  const isLoading = isUserLoading || (user ? isFirestoreLoading : false);
+  const isLoading = isUserLoading || (user && !user.isAnonymous ? isFirestoreLoading : false);
 
   const addPreset = useCallback(async (newPreset: Preset) => {
-    if (user) {
+    if (user && !user.isAnonymous) {
       // Authenticated: Save to Firestore
       await savePresetAction(newPreset);
     } else {
-      // Anonymous: Save to localStorage
+      // Anonymous or logged out: Save to localStorage
       const presetWithId = { ...newPreset, id: `local-${Date.now()}` };
       const updatedPresets = [...localPresets, presetWithId];
       setLocalPresets(updatedPresets);
@@ -86,11 +93,11 @@ export function usePresets() {
         console.warn("Cannot delete a default preset.");
         return;
     }
-    if (user) {
+    if (user && !user.isAnonymous) {
       // Authenticated: Delete from Firestore
       await deletePresetAction(presetId);
     } else {
-      // Anonymous: Remove from localStorage
+      // Anonymous or logged out: Remove from localStorage
       const updatedPresets = localPresets.filter(p => p.id !== presetId);
       setLocalPresets(updatedPresets);
       try {
@@ -103,3 +110,5 @@ export function usePresets() {
 
   return { presets, addPreset, removePreset, isPresetLoading: isLoading };
 }
+
+    

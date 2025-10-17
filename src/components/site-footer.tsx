@@ -2,13 +2,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useFeedback } from '@/hooks/use-feedback';
 
 export function SiteFooter() {
-  const handleFeedbackClick = () => {
-    // In a real app, this would trigger a feedback modal.
-    // For now, we can log to console or show a toast.
-    console.log("Feedback button clicked");
-  };
+  const { openFeedbackModal } = useFeedback();
 
   return (
     <footer className="py-6 md:px-8 md:py-0">
@@ -23,8 +20,8 @@ export function SiteFooter() {
           <Link href="/terms" className="hover:underline">
             Terms of Service
           </Link>
-           <button onClick={handleFeedbackClick} className="hover:underline">Report a bug</button>
-           <button onClick={handleFeedbackClick} className="hover:underline">Suggest a format</button>
+           <button onClick={() => openFeedbackModal('Bug')} className="hover:underline">Report a bug</button>
+           <button onClick={() => openFeedbackModal('Feature Suggestion')} className="hover:underline">Suggest a format</button>
           <a href="https://buymeacoffee.com/midoy" target="_blank" rel="noopener noreferrer" className="hover:underline">
             Buy me a coffee ☕
           </a>

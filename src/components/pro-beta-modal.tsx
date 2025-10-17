@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Sparkles, Mail, Link as LinkIcon, Info } from 'lucide-react';
 import { logAnalyticsEventAction } from '@/lib/actions';
 import Link from 'next/link';
+import { useFeedback } from '@/hooks/use-feedback';
 
 interface ProBetaModalProps {
   isOpen: boolean;
@@ -27,6 +28,7 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
   const [email, setEmail] = useState('');
   const [hasSubscribed, setHasSubscribed] = useState(false);
   const { toast } = useToast();
+  const { openFeedbackModal } = useFeedback();
 
   const handleSubscribe = () => {
     if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -50,11 +52,8 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
   
   const handleOpenFeedback = () => {
     logAnalyticsEventAction({ feature: 'pro-modal-suggest-file-click' });
-    // This is a placeholder. In a real app, this would trigger a feedback modal.
-    toast({
-        title: "Feedback Modal Triggered",
-        description: "In a real app, a feedback modal pre-filled for 'Pro Beta interest' would open."
-    })
+    openFeedbackModal('Pro Beta');
+    onClose(); // Close the current modal
   }
 
   return (
@@ -66,7 +65,7 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
             <span>Pro (Beta) — Advanced conversions</span>
           </DialogTitle>
           <DialogDescription className="pt-2 text-base">
-            Advanced support for large PSDs (CMYK, 16-bit) and complex DWG/DXF files is coming soon. Pro features will use a secure cloud processor with upfront pricing and automatic file deletion.
+            Advanced support for large PSDs (CMYK, 16-bit) and complex DWG/DXF files is coming soon. Pro features will use a secure cloud processor with upfront pricing and automatic file deletion after processing.
           </DialogDescription>
         </DialogHeader>
 
@@ -106,7 +105,7 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
                     Pro (Beta) may use a secure cloud processor; your files remain private and are auto-deleted after processing. Details will be shown before any job runs.
                 </p>
             </div>
-            <Link href="/pro" className="text-primary hover:underline font-medium">Learn more about our roadmap</Link>
+            <Link href="/pro" className="text-primary hover:underline font-medium" onClick={onClose}>Learn more about our roadmap</Link>
         </DialogFooter>
       </DialogContent>
     </Dialog>

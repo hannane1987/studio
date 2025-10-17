@@ -5,6 +5,8 @@ import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { AuthProvider } from '@/components/auth-provider';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
+import { FeedbackProvider } from '@/hooks/use-feedback';
+import { FeedbackModal } from '@/components/feedback-modal';
 
 export const metadata: Metadata = {
   title: 'Renameit - 100% Private Image Converter',
@@ -27,13 +29,16 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <FirebaseClientProvider>
           <AuthProvider>
-            <div className="relative flex min-h-screen flex-col">
-              <SiteHeader />
-              <main className="flex-1">
-                {children}
-              </main>
-              <SiteFooter />
-            </div>
+            <FeedbackProvider>
+              <div className="relative flex min-h-screen flex-col">
+                <SiteHeader />
+                <main className="flex-1">
+                  {children}
+                </main>
+                <SiteFooter />
+              </div>
+              <FeedbackModal />
+            </FeedbackProvider>
           </AuthProvider>
         </FirebaseClientProvider>
         <Toaster />

@@ -1,5 +1,66 @@
 {
   "entities": {
+    "BugReport": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "BugReport",
+      "type": "object",
+      "description": "Represents a user-submitted bug report or feedback.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the bug report."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Bug", "UX Issue", "Performance", "Feature Suggestion", "Pro Beta"]
+        },
+        "title": {
+          "type": "string",
+          "description": "A short title for the report."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed steps to reproduce or explanation of the issue."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Optional email address provided by the user for follow-up."
+        },
+        "route": {
+          "type": "string",
+          "description": "The app route where the bug was reported."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who reported the bug (can be anonymous)."
+        },
+        "deviceInfo": {
+          "type": "object",
+          "properties": {
+            "browser": { "type": "string" },
+            "os": { "type": "string" },
+            "locale": { "type": "string" }
+          },
+          "description": "Information about the user's environment."
+        },
+        "appVersion": {
+          "type": "string",
+          "description": "The version of the app when the bug was reported."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Open", "In Progress", "Resolved", "Archived"],
+          "default": "Open"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the bug was submitted."
+        }
+      },
+      "required": ["id", "category", "title", "description", "route", "userId", "createdAt"]
+    },
     "ConversionEvent": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "ConversionEvent",
@@ -126,6 +187,22 @@
             {
               "name": "eventId",
               "description": "The unique identifier of the conversion event."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/bugs/{bugId}",
+        "definition": {
+          "entityName": "BugReport",
+          "schema": {
+            "$ref": "#/backend/entities/BugReport"
+          },
+          "description": "Stores user-submitted bug reports and feedback. This collection is writeable by any user but should be read-only for non-admins.",
+          "params": [
+            {
+              "name": "bugId",
+              "description": "The unique identifier of the bug report."
             }
           ]
         }

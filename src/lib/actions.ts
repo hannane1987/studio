@@ -6,7 +6,7 @@ import {
   getImageConversionOptions,
 } from "@/ai/flows/image-conversion-options";
 import { initializeFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
-import { collection, serverTimestamp, doc } from "firebase/firestore";
+import { collection, serverTimestamp, doc, addDoc } from "firebase/firestore";
 import { headers } from 'next/headers';
 import { conversionEventSchema, presetSchema } from "@/lib/types";
 
@@ -27,6 +27,40 @@ async function getUserId() {
   }
   return null;
 }
+
+const bugReportPayloadSchema = z.object({
+  category: z.string(),
+  title: z.string(),
+  description: z.string(),
+  email: z.string().optional(),
+  route: z.string(),
+  deviceInfo: z.any(),
+  appVersion: z.string(),
+});
+
+export async function saveBugReportAction(payload: z.infer<typeof bugReportPayloadSchema>) {
+    try {
+        const { firestore } = initializeFirebase();
+        const userId = await getUserId(); // Can be null, that's okay
+
+        const validatedData = bugReportPayloadSchema.parse(payload);
+
+        const reportData = {
+            ...validatedData,
+            userId: userId,
+            status: "Open",
+            createdAt: serverTimestamp(),
+        };
+
+        const docRef = await addDoc(collection(firestore, "bugs"), reportData);
+        
+        return { success: true, id: docRef.id };
+    } catch (error) {
+        console.error("Failed to save bug report:", error);
+        return { success: false, error: error instanceof Error ? error.message : "An unknown error occurred." };
+    }
+}
+
 
 export async function generateOptionsFromNaturalLanguage(
   data: { additionalInstructions: string }

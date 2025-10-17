@@ -51,6 +51,44 @@ const faqItems = [
     }
 ];
 
+function NotifyMeForm() {
+    const [email, setEmail] = useState('');
+    const { toast } = useToast();
+
+    const handleSubscribe = () => {
+        if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            logAnalyticsEventAction({
+                feature: 'pro-page-notify-me-submit',
+                details: { email }
+            });
+            toast({
+                title: "You're on the list!",
+                description: "We'll notify you when Pro (Beta) features are available.",
+            });
+            setEmail('');
+        } else {
+            toast({
+                variant: "destructive",
+                title: "Invalid Email",
+                description: "Please enter a valid email address.",
+            });
+        }
+    };
+    return (
+        <div className="flex w-full max-w-sm items-center space-x-2">
+            <Input 
+                type="email" 
+                placeholder="you@example.com" 
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+            />
+            <Button onClick={handleSubscribe}>
+                <Mail className="mr-2 h-4 w-4" /> Notify Me
+            </Button>
+        </div>
+    );
+}
+
 function FormatIcon({ format, isPro, onProClick }: { format: string, isPro?: boolean, onProClick?: () => void }) {
   const isBeta = ['PSD', 'DXF'].includes(format);
   const displayName = format.replace(' Pro', '');
@@ -125,6 +163,16 @@ export default function Home() {
             <div className="flex-grow border-t border-dashed"></div>
           </div>
           {proFormats.map(format => <FormatIcon key={format} format={format} isPro onProClick={() => setIsProModalOpen(true)} />)}
+        </div>
+      </section>
+      
+      <section className="mx-auto mt-12 mb-12 max-w-xl text-center">
+        <h3 className="text-lg font-semibold font-headline mb-2">Get Notified About Pro Features</h3>
+        <p className="text-sm text-muted-foreground mb-4">
+            Join the waitlist for early access to our powerful server-side converter for large PSDs and complex DWG files.
+        </p>
+        <div className="flex justify-center">
+             <NotifyMeForm />
         </div>
       </section>
 

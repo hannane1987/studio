@@ -46,10 +46,9 @@ export function usePresets() {
   }, [user, isUserLoading]);
 
   // Firestore query for authenticated users.
-  // CRITICAL: This query is only defined if the user is authenticated and not anonymous.
   const presetsQuery = useMemoFirebase(() => {
-    // DO NOT create a query if:
-    // 1. Auth is still loading (isUserLoading)
+    // CRITICAL: DO NOT create a query if:
+    // 1. Auth is still loading (isUserLoading is true)
     // 2. There is no authenticated user (user is null)
     // 3. The user is anonymous
     if (isUserLoading || !user || user.isAnonymous) {

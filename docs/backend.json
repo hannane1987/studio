@@ -1,14 +1,15 @@
+
 {
   "entities": {
-    "BugReport": {
+    "Feedback": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "BugReport",
+      "title": "Feedback",
       "type": "object",
-      "description": "Represents a user-submitted bug report or feedback.",
+      "description": "Represents a user-submitted bug report, feature request, or other feedback.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the bug report."
+          "description": "Unique identifier for the feedback entry."
         },
         "category": {
           "type": "string",
@@ -16,11 +17,15 @@
         },
         "title": {
           "type": "string",
-          "description": "A short title for the report."
+          "description": "A short title for the report (for bugs/UX/performance)."
         },
         "description": {
           "type": "string",
-          "description": "Detailed steps to reproduce or explanation of the issue."
+          "description": "Detailed steps to reproduce, explanation of the issue, or feature description."
+        },
+        "useCase": {
+            "type": "string",
+            "description": "The user's explanation of how a requested feature would help them."
         },
         "email": {
           "type": "string",
@@ -29,11 +34,11 @@
         },
         "route": {
           "type": "string",
-          "description": "The app route where the bug was reported."
+          "description": "The app route where the feedback was submitted."
         },
         "userId": {
           "type": "string",
-          "description": "The UID of the user who reported the bug (can be anonymous)."
+          "description": "The UID of the user who submitted the feedback (can be anonymous)."
         },
         "deviceInfo": {
           "type": "object",
@@ -46,7 +51,7 @@
         },
         "appVersion": {
           "type": "string",
-          "description": "The version of the app when the bug was reported."
+          "description": "The version of the app when the feedback was submitted."
         },
         "status": {
           "type": "string",
@@ -56,10 +61,10 @@
         "createdAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Timestamp when the bug was submitted."
+          "description": "Timestamp when the feedback was submitted."
         }
       },
-      "required": ["id", "category", "title", "description", "route", "userId", "createdAt"]
+      "required": ["id", "category", "description", "route", "userId", "createdAt"]
     },
     "ConversionEvent": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -194,15 +199,15 @@
       {
         "path": "/bugs/{bugId}",
         "definition": {
-          "entityName": "BugReport",
+          "entityName": "Feedback",
           "schema": {
-            "$ref": "#/backend/entities/BugReport"
+            "$ref": "#/backend/entities/Feedback"
           },
-          "description": "Stores user-submitted bug reports and feedback. This collection is writeable by any user but should be read-only for non-admins.",
+          "description": "Stores user-submitted bug reports, feature requests, and feedback. This collection is writeable by any user but should be read-only for non-admins.",
           "params": [
             {
               "name": "bugId",
-              "description": "The unique identifier of the bug report."
+              "description": "The unique identifier of the feedback entry."
             }
           ]
         }

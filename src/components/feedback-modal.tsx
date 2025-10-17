@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -30,14 +30,27 @@ import {
 import { Loader2, Send, Copy, CheckCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-const bugReportSchema = z.object({
+const feedbackSchema = z.object({
   category: z.string().min(1, 'Please select a category.'),
-  title: z.string().min(3, 'Title must be at least 3 characters long.'),
-  description: z.string().min(10, 'Description must be at least 10 characters long.'),
+  title: z.string().optional(),
+  description: z.string().optional(),
   email: z.string().email('Please enter a valid email.').optional().or(z.literal('')),
+  useCase: z.string().optional(),
+}).refine(data => {
+    if (['Bug', 'UX Issue', 'Performance'].includes(data.category)) {
+        return !!data.title && data.title.length >= 3 && !!data.description && data.description.length >= 10;
+    }
+    if (data.category === 'Feature Suggestion') {
+        return !!data.description && data.description.length >= 10;
+    }
+    return true;
+}, {
+    message: "Please fill out the required fields for the selected category.",
+    path: ['description'], // Attach error to a common field for simplicity
 });
 
-type BugReportFormValues = z.infer<typeof bugReportSchema>;
+
+type FeedbackFormValues = z.infer<typeof feedbackSchema>;
 
 function getDeviceInfo() {
     if (typeof window === 'undefined') return {};
@@ -55,17 +68,27 @@ export function FeedbackModal() {
   const pathname = usePathname();
   const { toast } = useToast();
 
-  const { control, register, handleSubmit, reset, formState: { errors } } = useForm<BugReportFormValues>({
-    resolver: zodResolver(bugReportSchema),
+  const { control, register, handleSubmit, reset, watch, formState: { errors } } = useForm<FeedbackFormValues>({
+    resolver: zodResolver(feedbackSchema),
     defaultValues: {
-      category: initialCategory || 'Bug',
+      category: 'Bug',
       title: '',
       description: '',
       email: '',
+      useCase: '',
     },
   });
+  
+  const watchedCategory = watch('category', initialCategory || 'Bug');
 
-  const onSubmit = async (data: BugReportFormValues) => {
+  useEffect(() => {
+    if (isOpen && initialCategory) {
+        reset({ category: initialCategory, title: '', description: '', email: '', useCase: '' });
+    }
+  }, [isOpen, initialCategory, reset]);
+
+
+  const onSubmit = async (data: FeedbackFormValues) => {
     setIsSubmitting(true);
     try {
         const deviceInfo = getDeviceInfo();
@@ -102,7 +125,7 @@ export function FeedbackModal() {
     closeFeedbackModal();
     // Reset form after a delay to allow the dialog to close smoothly
     setTimeout(() => {
-        reset({ category: 'Bug', title: '', description: '', email: '' });
+        reset({ category: 'Bug', title: '', description: '', email: '', useCase: '' });
         setSubmittedTicketId(null);
     }, 300);
   };
@@ -120,7 +143,7 @@ export function FeedbackModal() {
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>{submittedTicketId ? 'Feedback Submitted' : 'Report a Bug or Suggestion'}</DialogTitle>
+          <DialogTitle>{submittedTicketId ? 'Feedback Submitted' : 'Report a Bug or Suggest a Format'}</DialogTitle>
           {!submittedTicketId && (
             <DialogDescription>
               Your feedback helps us improve. Please provide as much detail as possible.
@@ -147,17 +170,16 @@ export function FeedbackModal() {
                     <Controller
                         name="category"
                         control={control}
-                        defaultValue={initialCategory}
                         render={({ field }) => (
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value} defaultValue={initialCategory || "Bug"}>
                                 <SelectTrigger id="category">
                                     <SelectValue placeholder="Select a category" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Bug">Bug Report</SelectItem>
-                                    <SelectItem value="UX Issue">UX Issue</SelectItem>
-                                    <SelectItem value="Performance">Performance</SelectItem>
-                                    <SelectItem value="Feature Suggestion">Feature Suggestion</SelectItem>
+                                    <SelectItem value="Feature Suggestion">Format/Feature Request</SelectItem>
+                                    <SelectItem value="UX Issue">UX Feedback</SelectItem>
+                                    <SelectItem value="Performance">Performance Issue</SelectItem>
                                     <SelectItem value="Pro Beta">Pro Beta Feedback</SelectItem>
                                 </SelectContent>
                             </Select>
@@ -165,21 +187,43 @@ export function FeedbackModal() {
                     />
                     {errors.category && <p className="text-xs text-destructive">{errors.category.message}</p>}
                 </div>
-                <div className="space-y-2">
-                    <Label htmlFor="title">Title</Label>
-                    <Input id="title" {...register('title')} placeholder="A short summary of the issue" />
-                    {errors.title && <p className="text-xs text-destructive">{errors.title.message}</p>}
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="description">Description</Label>
-                    <Textarea id="description" {...register('description')} placeholder="Please describe the issue in detail..." />
-                    {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
-                </div>
+                
+                {['Bug', 'UX Issue', 'Performance'].includes(watchedCategory) && (
+                     <>
+                        <div className="space-y-2">
+                            <Label htmlFor="title">Title</Label>
+                            <Input id="title" {...register('title')} placeholder="A short summary of the issue" />
+                            {errors.title && <p className="text-xs text-destructive">{errors.title.message}</p>}
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="description">Steps to Reproduce</Label>
+                            <Textarea id="description" {...register('description')} placeholder="Please describe the issue in detail..." />
+                            {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
+                        </div>
+                    </>
+                )}
+
+                {watchedCategory === 'Feature Suggestion' && (
+                    <>
+                        <div className="space-y-2">
+                            <Label htmlFor="description">Desired Format(s) or Feature</Label>
+                            <Textarea id="description" {...register('description')} placeholder="e.g., Support for .TIFF files, or 'a tool to add watermarks'" />
+                            {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="useCase">Use Case</Label>
+                            <Textarea id="useCase" {...register('useCase')} placeholder="How would this feature help you? (e.g., 'I need to convert TIFFs from my scanner.')" />
+                        </div>
+                    </>
+                )}
+                
                  <div className="space-y-2">
                     <Label htmlFor="email">Your Email (Optional)</Label>
                     <Input id="email" type="email" {...register('email')} placeholder="For if we need to follow up" />
                      {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
                 </div>
+                
+                <p className="text-xs text-muted-foreground pt-2">No files are uploaded; only your message and environment info are sent.</p>
 
                 <DialogFooter>
                     <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>

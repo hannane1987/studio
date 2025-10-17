@@ -30,12 +30,13 @@ async function getUserId() {
 
 const bugReportPayloadSchema = z.object({
   category: z.string(),
-  title: z.string(),
-  description: z.string(),
+  title: z.string().optional(),
+  description: z.string().optional(),
   email: z.string().optional(),
   route: z.string(),
   deviceInfo: z.any(),
   appVersion: z.string(),
+  useCase: z.string().optional(),
 });
 
 export async function saveBugReportAction(payload: z.infer<typeof bugReportPayloadSchema>) {
@@ -170,5 +171,3 @@ export async function deletePresetAction(presetId: string) {
     return { success: false, error: error instanceof Error ? error.message : "Failed to delete preset." };
   }
 }
-
-    

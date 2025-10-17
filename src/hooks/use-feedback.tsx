@@ -3,7 +3,7 @@
 
 import React, { createContext, useContext, useState, ReactNode, useCallback } from 'react';
 
-type FeedbackCategory = 'Bug' | 'UX Issue' | 'Performance' | 'Feature Suggestion' | 'Pro Beta';
+export type FeedbackCategory = 'Bug' | 'UX Issue' | 'Performance' | 'Feature Suggestion' | 'Pro Beta';
 
 interface FeedbackContextType {
   isOpen: boolean;
@@ -25,7 +25,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
   const closeFeedbackModal = useCallback(() => {
     setIsOpen(false);
-    setCategory(null);
+    // Do not reset category here, so the modal can use it on re-open
   }, []);
 
   return (

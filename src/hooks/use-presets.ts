@@ -52,9 +52,12 @@ export function usePresets() {
     // 1. Auth is still loading (isUserLoading)
     // 2. There is no authenticated user (user is null)
     // 3. The user is anonymous
-    if (isUserLoading || !user || user.isAnonymous || !firestore) {
+    if (isUserLoading || !user || user.isAnonymous) {
       return null;
     }
+    // Only return a query if firestore is also available
+    if (!firestore) return null;
+    
     return query(collection(firestore, `users/${user.uid}/presets`));
   }, [firestore, user, isUserLoading]);
 

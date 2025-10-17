@@ -13,7 +13,7 @@
         },
         "category": {
           "type": "string",
-          "enum": ["Bug", "UX Issue", "Performance", "Feature Suggestion", "Pro Beta"]
+          "enum": ["Bug Report", "UX Feedback", "Performance Issue", "Format/Feature Request"]
         },
         "title": {
           "type": "string",

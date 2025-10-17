@@ -7,11 +7,12 @@ import { Lock, Sparkles, Mail } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { ProBetaModal } from '@/components/pro-beta-modal';
-import { logAnalyticsEventAction } from '@/lib/actions';
 import { cn } from "@/lib/utils";
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC", "PDF", "PSD", "DXF"];
 const proFormats = ["PSD Pro", "DWG/DXF Pro"];
@@ -54,13 +55,21 @@ const faqItems = [
 function NotifyMeForm() {
     const [email, setEmail] = useState('');
     const { toast } = useToast();
+    const { user } = useUser();
+    const firestore = useFirestore();
 
     const handleSubscribe = () => {
         if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            logAnalyticsEventAction({
+            const eventData = {
                 feature: 'pro-page-notify-me-submit',
-                details: { email }
-            });
+                details: { email },
+                userId: user?.uid,
+                timestamp: new Date(),
+                route: window.location.pathname,
+            };
+            const collectionRef = collection(firestore, `analyticsEvents`);
+            addDocumentNonBlocking(collectionRef, eventData);
+            
             toast({
                 title: "You're on the list!",
                 description: "We'll notify you when Pro (Beta) features are available.",
@@ -92,10 +101,23 @@ function NotifyMeForm() {
 function FormatIcon({ format, isPro, onProClick }: { format: string, isPro?: boolean, onProClick?: () => void }) {
   const isBeta = ['PSD', 'DXF'].includes(format);
   const displayName = format.replace(' Pro', '');
+  const firestore = useFirestore();
+  const { user } = useUser();
+
+  const logEvent = (feature: string, details: any) => {
+    if (!firestore) return;
+    addDocumentNonBlocking(collection(firestore, 'analyticsEvents'), {
+      feature,
+      details,
+      userId: user?.uid,
+      timestamp: new Date(),
+      route: window.location.pathname,
+    });
+  };
 
   const handleClick = () => {
     if (isPro && onProClick) {
-      logAnalyticsEventAction({ feature: 'pro-chip-click', details: { format } });
+      logEvent('pro-chip-click', { format });
       onProClick();
     }
   }
@@ -104,7 +126,7 @@ function FormatIcon({ format, isPro, onProClick }: { format: string, isPro?: boo
     <div 
       className="group relative flex flex-col items-center justify-center gap-1 animate-float"
       onClick={handleClick}
-      onMouseEnter={() => isPro && logAnalyticsEventAction({ feature: 'pro-chip-impression', details: { format } })}
+      onMouseEnter={() => isPro && logEvent('pro-chip-impression', { format })}
     >
       <div className={cn(
         "relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-gray-200 bg-white/80 backdrop-blur-sm shadow-sm transition-all duration-300 group-hover:scale-110 group-hover:shadow-md",

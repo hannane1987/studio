@@ -2,9 +2,8 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
-import { savePresetAction, deletePresetAction } from '@/lib/actions';
+import { useUser, useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { collection, query, doc, Timestamp } from 'firebase/firestore';
 import type { Preset } from '@/lib/types';
 import type { WithId } from '@/firebase';
 
@@ -30,7 +29,7 @@ export function usePresets() {
   // Load local presets from localStorage on mount for anonymous/logged-out users
   useEffect(() => {
     // Only load from localStorage if the user is definitively not logged in.
-    if (!user && !isUserLoading) {
+    if (typeof window !== 'undefined' && !user && !isUserLoading) {
       try {
         const item = window.localStorage.getItem(LOCAL_STORAGE_KEY);
         if (item) {
@@ -74,41 +73,51 @@ export function usePresets() {
   const isLoading = isUserLoading || (user && !user.isAnonymous ? isFirestoreLoading : false);
 
   const addPreset = useCallback(async (newPreset: Preset) => {
-    if (user && !user.isAnonymous) {
+    if (user && !user.isAnonymous && firestore) {
       // Authenticated: Save to Firestore
-      await savePresetAction(newPreset);
+      const presetWithTimestamp = {
+        ...newPreset,
+        createdAt: Timestamp.now(),
+      };
+      const collectionRef = collection(firestore, `users/${user.uid}/presets`);
+      addDocumentNonBlocking(collectionRef, presetWithTimestamp);
     } else {
       // Anonymous or logged out: Save to localStorage
       const presetWithId = { ...newPreset, id: `local-${Date.now()}` };
       const updatedPresets = [...localPresets, presetWithId];
       setLocalPresets(updatedPresets);
       try {
-        window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedPresets));
+        if (typeof window !== 'undefined') {
+            window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedPresets));
+        }
       } catch (error) {
         console.error("Failed to save presets to localStorage", error);
       }
     }
-  }, [user, localPresets]);
+  }, [user, firestore, localPresets]);
 
   const removePreset = useCallback(async (presetId: string) => {
     if (defaultPresets.some(p => p.id === presetId)) {
         console.warn("Cannot delete a default preset.");
         return;
     }
-    if (user && !user.isAnonymous) {
+    if (user && !user.isAnonymous && firestore) {
       // Authenticated: Delete from Firestore
-      await deletePresetAction(presetId);
+      const docRef = doc(firestore, `users/${user.uid}/presets`, presetId);
+      deleteDocumentNonBlocking(docRef);
     } else {
       // Anonymous or logged out: Remove from localStorage
       const updatedPresets = localPresets.filter(p => p.id !== presetId);
       setLocalPresets(updatedPresets);
       try {
-        window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedPresets));
+        if (typeof window !== 'undefined') {
+            window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedPresets));
+        }
       } catch (error) {
         console.error("Failed to save presets to localStorage", error);
       }
     }
-  }, [user, localPresets]);
+  }, [user, firestore, localPresets]);
 
   return { presets, addPreset, removePreset, isPresetLoading: isLoading };
 }

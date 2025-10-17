@@ -15,9 +15,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Sparkles, Mail, Link as LinkIcon, Info } from 'lucide-react';
-import { logAnalyticsEventAction } from '@/lib/actions';
 import Link from 'next/link';
 import { useFeedback } from '@/hooks/use-feedback';
+import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 interface ProBetaModalProps {
   isOpen: boolean;
@@ -29,13 +30,23 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
   const [hasSubscribed, setHasSubscribed] = useState(false);
   const { toast } = useToast();
   const { openFeedbackModal } = useFeedback();
+  const firestore = useFirestore();
+  const { user } = useUser();
+
+  const logEvent = (feature: string, details?: any) => {
+    if (!firestore) return;
+    addDocumentNonBlocking(collection(firestore, 'analyticsEvents'), {
+      feature,
+      details,
+      userId: user?.uid,
+      timestamp: new Date(),
+      route: window.location.pathname,
+    });
+  };
 
   const handleSubscribe = () => {
     if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      logAnalyticsEventAction({
-        feature: 'pro-modal-notify-me-submit',
-        details: { email }
-      });
+      logEvent('pro-modal-notify-me-submit', { email });
       setHasSubscribed(true);
       toast({
         title: "You're on the list!",
@@ -51,7 +62,7 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
   };
   
   const handleOpenFeedback = () => {
-    logAnalyticsEventAction({ feature: 'pro-modal-suggest-file-click' });
+    logEvent('pro-modal-suggest-file-click');
     openFeedbackModal('Format/Feature Request');
     onClose(); // Close the current modal
   }
@@ -105,7 +116,7 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
                     Pro (Beta) may use a secure cloud processor; your files remain private and are auto-deleted after processing. Details will be shown before any job runs.
                 </p>
             </div>
-            <Link href="/pro" className="text-primary hover:underline font-medium" onClick={onClose}>Learn more about our roadmap</Link>
+            <Link href="/pro/" className="text-primary hover:underline font-medium" onClick={onClose}>Learn more about our roadmap</Link>
         </DialogFooter>
       </DialogContent>
     </Dialog>

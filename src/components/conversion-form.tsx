@@ -1,10 +1,9 @@
 
 "use client";
 
-import { useState, useTransition, useCallback, useEffect, useMemo, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { Loader2, Sparkles, Wand2, XCircle } from "lucide-react";
 import { ImageUploader } from "@/components/image-uploader";
 import { ConversionResults } from "@/components/conversion-results";
@@ -17,13 +16,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import {
-  generateOptionsFromNaturalLanguage,
-  logConversionEventAction
-} from "@/lib/actions";
+import { generateOptionsFromNaturalLanguage } from "@/lib/actions";
 import { Label } from "./ui/label";
 import { Slider } from "./ui/slider";
-import type { ImageConversionOptionsOutput, ConversionResult, ConversionFormValues as FormValues, Preset, FileWithInstructions } from "@/lib/types";
+import type { ConversionResult, ConversionFormValues as FormValues, Preset, FileWithInstructions } from "@/lib/types";
 import { conversionFormSchema as formSchema } from "@/lib/types";
 import { PresetManager } from "./preset-manager";
 import { usePresets } from "@/hooks/use-presets";

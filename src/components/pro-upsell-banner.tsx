@@ -4,7 +4,8 @@
 import { useState, useEffect } from 'react';
 import { Button } from './ui/button';
 import { X, Sparkles } from 'lucide-react';
-import { logAnalyticsEventAction } from '@/lib/actions';
+import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 interface ProUpsellBannerProps {
   onLearnMore: () => void;
@@ -14,18 +15,31 @@ const BANNER_STORAGE_KEY = 'renameit-pro-banner-dismissed';
 
 export function ProUpsellBanner({ onLearnMore }: ProUpsellBannerProps) {
   const [isVisible, setIsVisible] = useState(false);
+  const firestore = useFirestore();
+  const { user } = useUser();
+
+  const logEvent = (feature: string, details?: any) => {
+    if (!firestore) return;
+    addDocumentNonBlocking(collection(firestore, 'analyticsEvents'), {
+      feature,
+      details,
+      userId: user?.uid,
+      timestamp: new Date(),
+      route: window.location.pathname,
+    });
+  };
 
   useEffect(() => {
     try {
       const dismissed = localStorage.getItem(BANNER_STORAGE_KEY);
       if (dismissed !== 'true') {
         setIsVisible(true);
-        logAnalyticsEventAction({ feature: 'pro-banner-impression' });
+        logEvent('pro-banner-impression');
       }
     } catch (e) {
         // If localStorage is not available, show the banner
         setIsVisible(true);
-        logAnalyticsEventAction({ feature: 'pro-banner-impression' });
+        logEvent('pro-banner-impression');
     }
   }, []);
 
@@ -33,14 +47,14 @@ export function ProUpsellBanner({ onLearnMore }: ProUpsellBannerProps) {
     setIsVisible(false);
     try {
       localStorage.setItem(BANNER_STORAGE_KEY, 'true');
-      logAnalyticsEventAction({ feature: 'pro-banner-dismiss' });
+      logEvent('pro-banner-dismiss');
     } catch (e) {
         console.warn('Could not save banner dismissal state.');
     }
   };
   
   const handleLearnMore = () => {
-    logAnalyticsEventAction({ feature: 'pro-banner-click' });
+    logEvent('pro-banner-click');
     onLearnMore();
   }
 

@@ -6,31 +6,39 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Image as ImageIcon, Sparkles } from 'lucide-react';
 import { UserNav } from './user-nav';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
+import { collection } from 'firebase/firestore';
 import { Badge } from './ui/badge';
 import { useState } from 'react';
 import { ProBetaModal } from './pro-beta-modal';
-import { logAnalyticsEventAction } from '@/lib/actions';
 
 export function SiteHeader() {
   const pathname = usePathname();
   const { user } = useUser();
   const [isProModalOpen, setIsProModalOpen] = useState(false);
+  const firestore = useFirestore();
 
   const handleProClick = () => {
-    logAnalyticsEventAction({ feature: 'pro-nav-click' });
+    if (firestore) {
+      addDocumentNonBlocking(collection(firestore, 'analyticsEvents'), {
+        feature: 'pro-nav-click',
+        userId: user?.uid,
+        timestamp: new Date(),
+        route: window.location.pathname,
+      });
+    }
     setIsProModalOpen(true);
   }
 
   const navItems = [
     { href: '/', label: 'Home' },
-    { href: '/blog', label: 'Blog' },
-    { href: '/prompts', label: 'AI Prompts' },
-    { href: '/about', label: 'About' },
+    { href: '/blog/', label: 'Blog' },
+    { href: '/prompts/', label: 'AI Prompts' },
+    { href: '/about/', label: 'About' },
   ];
 
   if (user) {
-    navItems.push({ href: '/history', label: 'History' });
+    navItems.push({ href: '/history/', label: 'History' });
   }
 
   return (
@@ -71,7 +79,7 @@ export function SiteHeader() {
             <UserNav />
           </div>
         </div>
-      </header>
+      </header>      
       <ProBetaModal isOpen={isProModalOpen} onClose={() => setIsProModalOpen(false)} />
     </>
   );

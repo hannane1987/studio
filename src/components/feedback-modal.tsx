@@ -2,12 +2,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { usePathname } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useFeedback } from '@/hooks/use-feedback';
-import { saveBugReportAction } from '@/lib/actions';
+import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
+import { collection, serverTimestamp, Timestamp } from 'firebase/firestore';
 import {
   Dialog,
   DialogContent,
@@ -65,8 +65,9 @@ export function FeedbackModal() {
   const { isOpen, closeFeedbackModal, category: initialCategory } = useFeedback();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedTicketId, setSubmittedTicketId] = useState<string | null>(null);
-  const pathname = usePathname();
   const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
 
   const { control, register, handleSubmit, reset, watch, formState: { errors } } = useForm<FeedbackFormValues>({
     resolver: zodResolver(feedbackSchema),
@@ -91,26 +92,32 @@ export function FeedbackModal() {
 
   const onSubmit = async (data: FeedbackFormValues) => {
     setIsSubmitting(true);
+    if (!firestore) {
+        toast({
+            variant: 'destructive',
+            title: 'Submission Failed',
+            description: 'Database connection not available.',
+        });
+        setIsSubmitting(false);
+        return;
+    }
     try {
         const deviceInfo = getDeviceInfo();
         const appVersion = process.env.NEXT_PUBLIC_APP_VERSION || '0.1.0';
 
-        const result = await saveBugReportAction({
+        const reportData = {
             ...data,
-            route: pathname,
+            route: window.location.pathname,
             deviceInfo,
-            appVersion
-        });
+            appVersion,
+            userId: user?.uid,
+            status: "Open",
+            createdAt: Timestamp.now(),
+        };
+
+        const docRef = await addDocumentNonBlocking(collection(firestore, "feedback"), reportData);
         
-        if (result.success && result.id) {
-            setSubmittedTicketId(result.id);
-        } else {
-            toast({
-                variant: 'destructive',
-                title: 'Submission Failed',
-                description: result.error || 'Could not submit your feedback. Please try again.',
-            });
-        }
+        setSubmittedTicketId(docRef.id);
     } catch (error) {
         toast({
             variant: 'destructive',

@@ -2,7 +2,6 @@ import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 import { FirebaseClientProvider } from '@/firebase/client-provider';
-import { AuthProvider } from '@/components/auth-provider';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { FeedbackProvider } from '@/hooks/use-feedback';
@@ -28,7 +27,6 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <FirebaseClientProvider>
-          <AuthProvider>
             <FeedbackProvider>
               <div className="relative flex min-h-screen flex-col">
                 <SiteHeader />
@@ -39,7 +37,6 @@ export default function RootLayout({
               </div>
               <FeedbackModal />
             </FeedbackProvider>
-          </AuthProvider>
         </FirebaseClientProvider>
         <Toaster />
       </body>

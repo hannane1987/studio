@@ -43,6 +43,9 @@ const feedbackSchema = z.object({
     if (data.category === 'Feature Suggestion') {
         return !!data.description && data.description.length >= 10;
     }
+    if (data.category === 'Pro Beta') {
+        return !!data.description && data.description.length >= 10;
+    }
     return true;
 }, {
     message: "Please fill out the required fields for the selected category.",
@@ -82,8 +85,9 @@ export function FeedbackModal() {
   const watchedCategory = watch('category', initialCategory || 'Bug');
 
   useEffect(() => {
-    if (isOpen && initialCategory) {
-        reset({ category: initialCategory, title: '', description: '', email: '', useCase: '' });
+    if (isOpen) {
+        const defaultCategory = initialCategory || 'Bug';
+        reset({ category: defaultCategory, title: '', description: '', email: '', useCase: '' });
     }
   }, [isOpen, initialCategory, reset]);
 
@@ -216,6 +220,14 @@ export function FeedbackModal() {
                         </div>
                     </>
                 )}
+                 
+                 {watchedCategory === 'Pro Beta' && (
+                    <div className="space-y-2">
+                        <Label htmlFor="description">Feedback on Pro (Beta)</Label>
+                        <Textarea id="description" {...register('description')} placeholder="Any thoughts on the upcoming Pro features, pricing, or formats you'd like to see?" />
+                        {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
+                    </div>
+                 )}
                 
                  <div className="space-y-2">
                     <Label htmlFor="email">Your Email (Optional)</Label>

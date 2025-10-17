@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Sparkles, Mail, Link as LinkIcon, AlertTriangle } from 'lucide-react';
+import { Sparkles, Mail, Link as LinkIcon, Info } from 'lucide-react';
 import { logAnalyticsEventAction } from '@/lib/actions';
 import Link from 'next/link';
 
@@ -31,7 +31,7 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
   const handleSubscribe = () => {
     if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       logAnalyticsEventAction({
-        feature: 'pro-notify-me-submit',
+        feature: 'pro-modal-notify-me-submit',
         details: { email }
       });
       setHasSubscribed(true);
@@ -49,8 +49,8 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
   };
   
   const handleOpenFeedback = () => {
+    logAnalyticsEventAction({ feature: 'pro-modal-suggest-file-click' });
     // This is a placeholder. In a real app, this would trigger a feedback modal.
-    logAnalyticsEventAction({ feature: 'pro-suggest-file-click' });
     toast({
         title: "Feedback Modal Triggered",
         description: "In a real app, a feedback modal pre-filled for 'Pro Beta interest' would open."
@@ -61,12 +61,12 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle className="flex items-center gap-2 text-2xl">
             <Sparkles className="h-6 w-6 text-primary" />
-            <span className="text-2xl">Pro (Beta) is Coming Soon</span>
+            <span>Pro (Beta) — Advanced conversions</span>
           </DialogTitle>
-          <DialogDescription className="pt-2">
-            Advanced conversions for large PSD and complex DWG/DXF files are in development. Today, small PSD (RGB, 8‑bit) and 2D DXF files run 100% in your browser.
+          <DialogDescription className="pt-2 text-base">
+            Advanced support for large PSDs (CMYK, 16-bit) and complex DWG/DXF files is coming soon. Pro features will use a secure cloud processor with upfront pricing and automatic file deletion.
           </DialogDescription>
         </DialogHeader>
 
@@ -91,25 +91,24 @@ export function ProBetaModal({ isOpen, onClose }: ProBetaModalProps) {
             </div>
           )}
 
-          <div className="text-center">
-            <Button variant="link" onClick={handleOpenFeedback}>
+          <div>
+            <Button variant="link" className="p-0 h-auto" onClick={handleOpenFeedback}>
               <LinkIcon className="mr-2 h-4 w-4" />
               Suggest a sample file or format
             </Button>
           </div>
         </div>
 
-        <DialogFooter className="!justify-start text-xs text-muted-foreground bg-muted/50 p-3 rounded-md">
+        <DialogFooter className="!justify-start text-xs text-muted-foreground bg-muted/50 p-3 rounded-md flex-col items-start sm:flex-col sm:items-start gap-2">
              <div className="flex items-start gap-2">
-                <AlertTriangle className="h-4 w-4 mt-0.5 text-amber-500"/>
+                <Info className="h-4 w-4 mt-0.5 text-primary flex-shrink-0"/>
                 <p>
                     Pro (Beta) may use a secure cloud processor; your files remain private and are auto-deleted after processing. Details will be shown before any job runs.
                 </p>
             </div>
+            <Link href="/about" className="text-primary hover:underline font-medium">Learn more about our roadmap</Link>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
-
-    

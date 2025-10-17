@@ -3,49 +3,52 @@
 
 import { useState } from 'react';
 import { ConversionForm } from '@/components/conversion-form';
-import { Lock, Sparkles } from 'lucide-react';
+import { Lock, Sparkles, Mail } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { ProBetaModal } from '@/components/pro-beta-modal';
 import { logAnalyticsEventAction } from '@/lib/actions';
 import { cn } from "@/lib/utils";
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
 
 const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC", "PDF", "PSD", "DXF"];
 const proFormats = ["PSD Pro", "DWG/DXF Pro"];
 
 const faqItems = [
-  {
-    question: "What's 'Pro (Beta)'?",
-    answer: "Pro (Beta) is a preview of our upcoming powerful, server-side conversion engine for professionals. It’s designed for large files and complex formats that can't be handled in the browser. Pricing will always be shown upfront with a guaranteed quote before you commit to a job."
-  },
-  {
-    question: "Is my image ever uploaded to a server or stored?",
-    answer: "No—your images are converted instantly and privately, directly in your browser. Files never leave your device."
-  },
-  {
-    question: "Which image formats can I convert?",
-    answer: "You can convert between JPEG, PNG, GIF, AVIF, WebP, and HEIC. You can also convert PDF pages to images and import basic PSD and DXF files. More formats are coming soon!"
-  },
-  {
-    question: "Do you support large PSDs or CMYK/16-bit?",
-    answer: "Today’s free tools run client-side and work best with RGB, 8-bit PSDs under ~100 MB. Pro (Beta) will add server-side rendering for large, layer-heavy, CMYK/16-bit files—privacy-respecting and time-boxed."
-  },
-  {
-    question: "Can you handle complex DWG/DXF?",
-    answer: "2D DXF works in-browser. Pro (Beta) will add high-fidelity DWG/DXF via secure cloud processing for intricate drawings and 3D entities."
-  },
-  {
-    question: "Does converting an image reduce quality?",
-    answer: "You’re always in control: for lossy formats (like JPEG), you can adjust quality before converting. Lossless formats (like PNG) keep original quality."
-  },
-  {
-    question: "Are there any limits or costs?",
-    answer: "This tool is free for personal use, and you can convert as many images as you want. There are no hidden charges or watermarks."
-  },
-  {
-    question: "I need to resize or compress my image. Is it possible?",
-    answer: "Yes! Just type your requirements (like “resize to 500px wide” or “compress to 80%”) in the instructions box for a specific image and the tool will handle it for you."
-  }
+    {
+        question: "What's 'Pro (Beta)'?",
+        answer: "Pro (Beta) is a preview of our upcoming powerful, server-side conversion engine for professionals. It’s designed for large files and complex formats that can't be handled in the browser. Pricing will always be shown upfront with a guaranteed quote before you commit to a job."
+    },
+    {
+        question: "Do you support large PSDs or CMYK/16-bit?",
+        answer: "Today’s free tools run client-side and work best with RGB, 8-bit PSDs under ~100 MB. Pro (Beta) will add server-side rendering for large, layer-heavy, CMYK/16-bit files—privacy-respecting and time-boxed."
+    },
+    {
+        question: "Can you handle complex DWG/DXF?",
+        answer: "2D DXF works in-browser. Pro (Beta) will add high-fidelity DWG/DXF via secure cloud processing for intricate drawings and 3D entities."
+    },
+    {
+        question: "Is my image ever uploaded to a server or stored?",
+        answer: "No—your images are converted instantly and privately, directly in your browser. Files never leave your device."
+    },
+    {
+        question: "Which image formats can I convert?",
+        answer: "You can convert between JPEG, PNG, GIF, AVIF, WebP, and HEIC. You can also convert PDF pages to images and import basic PSD and DXF files. More formats are coming soon!"
+    },
+    {
+        question: "Does converting an image reduce quality?",
+        answer: "You’re always in control: for lossy formats (like JPEG), you can adjust quality before converting. Lossless formats (like PNG) keep original quality."
+    },
+    {
+        question: "Are there any limits or costs?",
+        answer: "This tool is free for personal use, and you can convert as many images as you want. There are no hidden charges or watermarks."
+    },
+    {
+        question: "I need to resize or compress my image. Is it possible?",
+        answer: "Yes! Just type your requirements (like “resize to 500px wide” or “compress to 80%”) in the instructions box for a specific image and the tool will handle it for you."
+    }
 ];
 
 function FormatIcon({ format, isPro, onProClick }: { format: string, isPro?: boolean, onProClick?: () => void }) {
@@ -89,6 +92,52 @@ function FormatIcon({ format, isPro, onProClick }: { format: string, isPro?: boo
   )
 }
 
+function ProBetaBanner() {
+    const [email, setEmail] = useState('');
+    const { toast } = useToast();
+
+    const handleSubscribe = () => {
+        if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            logAnalyticsEventAction({
+                feature: 'pro-banner-notify-me-submit',
+                details: { email }
+            });
+            toast({
+                title: "You're on the list!",
+                description: "We'll notify you when Pro (Beta) is available.",
+            });
+            setEmail('');
+        } else {
+            toast({
+                variant: "destructive",
+                title: "Invalid Email",
+                description: "Please enter a valid email address.",
+            });
+        }
+    };
+
+    return (
+        <div className="mt-4 mb-8 p-4 bg-muted/50 border rounded-lg flex flex-col sm:flex-row items-center justify-center gap-4">
+            <div className="flex items-center gap-2 text-sm font-medium">
+                <Sparkles className="h-5 w-5 text-primary" />
+                <span>Get notified about Pro features:</span>
+            </div>
+            <div className="flex gap-2 w-full sm:w-auto">
+                <Input
+                    type="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="max-w-xs"
+                />
+                <Button onClick={handleSubscribe}>
+                    <Mail className="mr-2 h-4 w-4" /> Notify Me
+                </Button>
+            </div>
+        </div>
+    );
+}
+
 export default function Home() {
   const [isProModalOpen, setIsProModalOpen] = useState(false);
 
@@ -111,7 +160,7 @@ export default function Home() {
         </p>
       </section>
 
-      <section className="flex justify-center mb-12">
+      <section className="flex justify-center mb-6">
         <div className="flex flex-wrap justify-center items-start gap-x-6 gap-y-4">
           {supportedFormats.map(format => <FormatIcon key={format} format={format} />)}
           <div className="w-full my-2 flex justify-center items-center gap-4">
@@ -124,6 +173,8 @@ export default function Home() {
           {proFormats.map(format => <FormatIcon key={format} format={format} isPro onProClick={() => setIsProModalOpen(true)} />)}
         </div>
       </section>
+
+      <ProBetaBanner />
 
       <section className="flex justify-center">
         <div className="w-full max-w-3xl bg-card p-6 sm:p-8 md:p-10 rounded-xl shadow-lg border">

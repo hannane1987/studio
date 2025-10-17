@@ -23,40 +23,49 @@ const defaultPresets: WithId<Preset>[] = [
 ];
 
 export function usePresets() {
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
   const [localPresets, setLocalPresets] = useState<WithId<Preset>[]>([]);
 
-  // Load local presets from localStorage on mount
+  // Load local presets from localStorage on mount for anonymous users
   useEffect(() => {
-    try {
-      const item = window.localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (item) {
-        const parsedItems = JSON.parse(item);
-        if (Array.isArray(parsedItems)) {
-          setLocalPresets(parsedItems);
+    if (!user) {
+      try {
+        const item = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (item) {
+          const parsedItems = JSON.parse(item);
+          if (Array.isArray(parsedItems)) {
+            setLocalPresets(parsedItems);
+          }
         }
+      } catch (error) {
+        console.error("Failed to load presets from localStorage", error);
       }
-    } catch (error) {
-      console.error("Failed to load presets from localStorage", error);
     }
-  }, []);
+  }, [user]);
 
-  // Firestore query for authenticated users
+  // Firestore query for authenticated users.
+  // CRITICAL: This query is only defined if the user is authenticated.
   const presetsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return query(collection(firestore, `users/${user.uid}/presets`));
+    if (firestore && user?.uid) {
+      return query(collection(firestore, `users/${user.uid}/presets`));
+    }
+    return null; // Return null for anonymous users or when auth is loading.
   }, [firestore, user]);
 
   const { data: firestorePresets, isLoading: isFirestoreLoading } = useCollection<Preset>(presetsQuery);
 
   const presets = useMemo(() => {
+    // If auth is loading, or if we're an anonymous user and local storage hasn't loaded, we have no presets yet.
+    if ((isUserLoading && !user) || (!user && localPresets.length === 0)) {
+        return defaultPresets;
+    }
+
     const userPresets = user ? firestorePresets : localPresets;
-    // Combine default presets with user presets, ensuring no duplicates if a user saved a default one
     const combined = [...defaultPresets, ...(userPresets || [])];
     const uniquePresets = Array.from(new Map(combined.map(p => [p.name, p])).values());
     return uniquePresets;
-  }, [user, firestorePresets, localPresets]);
+  }, [user, isUserLoading, firestorePresets, localPresets]);
   
   const isLoading = user ? isFirestoreLoading : false;
 
@@ -64,13 +73,16 @@ export function usePresets() {
     if (user) {
       // Authenticated: Save to Firestore
       await savePresetAction(newPreset);
-      // Data will be updated by the useCollection hook automatically
     } else {
       // Anonymous: Save to localStorage
       const presetWithId = { ...newPreset, id: `local-${Date.now()}` };
       const updatedPresets = [...localPresets, presetWithId];
       setLocalPresets(updatedPresets);
-      window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedPresets));
+      try {
+        window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedPresets));
+      } catch (error) {
+        console.error("Failed to save presets to localStorage", error);
+      }
     }
   }, [user, localPresets]);
 
@@ -82,12 +94,15 @@ export function usePresets() {
     if (user) {
       // Authenticated: Delete from Firestore
       await deletePresetAction(presetId);
-      // Data will be updated by the useCollection hook automatically
     } else {
       // Anonymous: Remove from localStorage
       const updatedPresets = localPresets.filter(p => p.id !== presetId);
       setLocalPresets(updatedPresets);
-      window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedPresets));
+      try {
+        window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedPresets));
+      } catch (error) {
+        console.error("Failed to save presets to localStorage", error);
+      }
     }
   }, [user, localPresets]);
 

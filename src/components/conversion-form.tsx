@@ -16,7 +16,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { generateOptionsFromNaturalLanguage } from "@/lib/actions";
 import { Label } from "./ui/label";
 import { Slider } from "./ui/slider";
 import type { ConversionResult, ConversionFormValues as FormValues, Preset, FileWithInstructions } from "@/lib/types";
@@ -228,7 +227,7 @@ export function ConversionForm() {
     });
   };
 
-  const onSubmit = (data: FormValues) => {
+  const onSubmit = async (data: FormValues) => {
     setResults([]);
     setIsProcessing(true);
     setConversionProgress("Starting conversion...");
@@ -239,10 +238,28 @@ export function ConversionForm() {
         file: f.file, // Pass the File object itself
     }));
     
+    // We can't pass the function in the worker, so we fetch the options here
+    const instructionsToProcess = filesForWorker.map(f => {
+      let instruction = f.individualInstructions;
+      if (data.globalInstructions) {
+        if (data.overrideIndividual) {
+          instruction = data.globalInstructions;
+        } else {
+          instruction = instruction || data.globalInstructions;
+        }
+      }
+      return instruction || "";
+    });
+
+    // We can't use server actions in a static build, so AI processing is disabled for now.
+    // In a real app, this would be a cloud function call.
+    const allOptions: (any | null)[] = new Array(filesForWorker.length).fill(null);
+
     const payload: WorkerPayload = {
         ...data,
         files: filesForWorker,
-        globalInstructions: data.globalInstructions,
+        // @ts-ignore
+        aiOptions: allOptions
     };
 
     workerRef.current?.postMessage({ type: 'CONVERT', payload });

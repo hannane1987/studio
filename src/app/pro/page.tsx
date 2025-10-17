@@ -5,8 +5,9 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { logAnalyticsEventAction } from '@/lib/actions';
+import { addDocumentNonBlocking, useFirestore, useUser } from '@/firebase';
 import { CheckCircle, Clock, Mail, Sparkles } from 'lucide-react';
+import { collection } from 'firebase/firestore';
 
 const roadmapItems = [
   {
@@ -47,13 +48,20 @@ function StatusBadge({ status }: { status: string }) {
 export default function ProPage() {
     const [email, setEmail] = useState('');
     const { toast } = useToast();
+    const firestore = useFirestore();
+    const { user } = useUser();
 
     const handleSubscribe = () => {
         if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            logAnalyticsEventAction({
+            if (firestore) {
+              addDocumentNonBlocking(collection(firestore, 'analyticsEvents'), {
                 feature: 'pro-page-notify-me-submit',
-                details: { email }
-            });
+                details: { email },
+                userId: user?.uid,
+                timestamp: new Date(),
+                route: window.location.pathname,
+              });
+            }
             toast({
                 title: "You're on the list!",
                 description: "We'll notify you when Pro (Beta) features are available.",

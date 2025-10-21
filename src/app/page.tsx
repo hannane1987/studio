@@ -10,7 +10,7 @@ import { ProBetaModal } from '@/components/pro-beta-modal';
 import { cn } from "@/lib/utils";
 import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import Script from 'next/script';
+import { AdBanner } from '@/components/ad-banner';
 
 const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC", "PDF", "PSD", "DXF"];
 const proFormats = ["PSD Pro", "DWG/DXF Pro"];
@@ -104,24 +104,6 @@ function FormatIcon({ format, isPro, onProClick }: { format: string, isPro?: boo
   )
 }
 
-function AdPlaceholder() {
-  return (
-    <div className="my-8 flex justify-center items-center text-center w-full">
-      <div className="w-[300px] h-[250px] bg-muted/50 border border-dashed rounded-lg flex flex-col justify-center items-center">
-         <ins className="adsbygoogle"
-           style={{ display: 'block' }}
-           data-ad-client="ca-pub-5084643781522832"
-           data-ad-slot="YOUR_AD_SLOT_ID" // Replace with your actual ad slot ID
-           data-ad-format="auto"
-           data-full-width-responsive="true"></ins>
-        <Script id={`adsbygoogle-init-${Math.random()}`} strategy="afterInteractive">
-          {`(adsbygoogle = window.adsbygoogle || []).push({});`}
-        </Script>
-      </div>
-    </div>
-  );
-}
-
 export default function Home() {
   const [isProModalOpen, setIsProModalOpen] = useState(false);
 
@@ -164,7 +146,12 @@ export default function Home() {
         </div>
       </section>
       
-      <AdPlaceholder />
+      <div className="my-8 flex justify-center">
+        <AdBanner
+          data-ad-client="ca-pub-5084643781522832"
+          data-ad-slot="YOUR_AD_SLOT_ID"
+        />
+      </div>
 
       <section className="text-center mt-8 space-y-2">
         <p className="text-sm text-muted-foreground">
@@ -192,7 +179,12 @@ export default function Home() {
         </Accordion>
       </section>
 
-      <AdPlaceholder />
+      <div className="my-8 flex justify-center">
+        <AdBanner
+          data-ad-client="ca-pub-5084643781522832"
+          data-ad-slot="YOUR_AD_SLOT_ID"
+        />
+      </div>
 
       <ProBetaModal isOpen={isProModalOpen} onClose={() => setIsProModalOpen(false)} />
     </div>

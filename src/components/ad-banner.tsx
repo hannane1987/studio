@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect } from 'react';
@@ -21,10 +22,10 @@ export function AdBanner({}: AdBannerProps) {
   }, []);
 
   return (
-    <div className="my-8 flex justify-center items-center text-center bg-muted/50 border border-dashed rounded-lg min-h-[100px] w-full max-w-lg mx-auto">
+    <div className="my-8 flex justify-center items-center text-center w-full">
       {/* 
         ======================================================================
-        PASTE YOUR ADSTERRA BANNER CODE HERE
+        PASTE YOUR ADSTERRA 300x250 BANNER CODE HERE
         
         Replace the placeholder content below with the ad script or HTML
         provided by Adsterra for your banner.
@@ -37,8 +38,8 @@ export function AdBanner({}: AdBannerProps) {
         </div>
         ======================================================================
       */}
-      <div className="p-4">
-        <p className="text-sm text-muted-foreground">Ad Banner Placeholder</p>
+      <div className="w-[300px] h-[250px] bg-muted/50 border border-dashed rounded-lg flex flex-col justify-center items-center">
+        <p className="text-sm text-muted-foreground">300x250 Ad Banner</p>
         <p className="text-xs text-muted-foreground mt-1">Your Adsterra ad will be displayed here.</p>
       </div>
     </div>

@@ -11,7 +11,7 @@ declare global {
 export function AdBanner() {
   useEffect(() => {
     // This function will be called when the component mounts.
-    // The empty dependency array `[]` ensures it only runs once.
+    // The empty dependency array `[]` ensures it only runs once per component instance.
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
     } catch (e) {
@@ -19,9 +19,8 @@ export function AdBanner() {
     }
   }, []);
 
-  // Use a key on the outer div that changes based on path to help React re-render,
-  // but the useEffect above will still only run once per mount.
-  // The main fix is ensuring the push({}) call is only made once.
+  // Use a unique key for each ad instance. This is crucial for preventing
+  // React from re-running the ad script on the same element, which causes the error.
   return (
     <div className="my-8 flex justify-center items-center text-center w-full" key={Math.random()}>
       {/* 

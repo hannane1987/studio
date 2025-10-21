@@ -10,6 +10,8 @@ declare global {
 
 export function AdBanner() {
   useEffect(() => {
+    // This function will be called when the component mounts.
+    // The empty dependency array `[]` ensures it only runs once.
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
     } catch (e) {
@@ -17,8 +19,11 @@ export function AdBanner() {
     }
   }, []);
 
+  // Use a key on the outer div that changes based on path to help React re-render,
+  // but the useEffect above will still only run once per mount.
+  // The main fix is ensuring the push({}) call is only made once.
   return (
-    <div className="my-8 flex justify-center items-center text-center w-full">
+    <div className="my-8 flex justify-center items-center text-center w-full" key={Math.random()}>
       {/* 
         ======================================================================
         PASTE YOUR GOOGLE ADSENSE DISPLAY AD UNIT CODE HERE

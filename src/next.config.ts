@@ -7,7 +7,7 @@ const cspHeader = `
     style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
     img-src 'self' blob: data: https://images.unsplash.com https://picsum.photos https://placehold.co;
     font-src 'self' https://fonts.gstatic.com;
-    connect-src 'self' https://pagead2.googlesyndication.com;
+    connect-src 'self' https://pagead2.googlesyndication.com *;
     object-src 'none';
     base-uri 'self';
     form-action 'self';
@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
         pathname: '/**',
       },
       {
-        protocol: 'https',
+        protocol: 'https'
         hostname: 'images.unsplash.com',
         port: '',
         pathname: '/**',

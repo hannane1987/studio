@@ -25,7 +25,7 @@ export function SiteHeader() {
     if (firestore) {
       addDocumentNonBlocking(collection(firestore, 'analyticsEvents'), {
         feature: 'pro-nav-click',
-        userId: user?.uid,
+        userId: user?.uid || null,
         timestamp: new Date(),
         route: window.location.pathname,
       });
@@ -39,10 +39,6 @@ export function SiteHeader() {
     { href: '/prompts/', label: 'AI Prompts' },
     { href: '/about/', label: 'About' },
   ];
-
-  if (user) {
-    navItems.push({ href: '/history/', label: 'History' });
-  }
 
   if (isAdmin) {
     navItems.push({ href: '/admin/', label: 'Admin' });

@@ -66,7 +66,7 @@ function FormatIcon({ format, isPro, onProClick }: { format: string, isPro?: boo
     addDocumentNonBlocking(collection(firestore, 'analyticsEvents'), {
       feature,
       details,
-      userId: user?.uid,
+      userId: user?.uid || null,
       timestamp: new Date(),
       route: window.location.pathname,
     });

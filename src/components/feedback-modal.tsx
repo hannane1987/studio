@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/select';
 import { Loader2, Send, Copy, CheckCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { ScrollArea } from './ui/scroll-area';
 
 const feedbackSchema = z.object({
   category: z.string().min(1, 'Please select a category.'),
@@ -149,7 +150,7 @@ export function FeedbackModal() {
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-lg grid-rows-[auto,1fr,auto]">
         <DialogHeader>
           <DialogTitle>{submittedTicketId ? 'Feedback Submitted' : 'Report a Bug or Suggest a Format'}</DialogTitle>
           {!submittedTicketId && (
@@ -172,66 +173,69 @@ export function FeedbackModal() {
                 <Button onClick={handleClose} className="mt-4">Close</Button>
             </div>
         ) : (
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                <div className="space-y-2">
-                    <Label htmlFor="category">Category</Label>
-                    <Controller
-                        name="category"
-                        control={control}
-                        render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value} defaultValue={initialCategory || "Bug Report"}>
-                                <SelectTrigger id="category">
-                                    <SelectValue placeholder="Select a category" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="Bug Report">Bug Report</SelectItem>
-                                    <SelectItem value="Format/Feature Request">Format/Feature Request</SelectItem>
-                                    <SelectItem value="UX Feedback">UX Feedback</SelectItem>
-                                    <SelectItem value="Performance Issue">Performance Issue</SelectItem>
-                                </SelectContent>
-                            </Select>
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 overflow-hidden">
+                <ScrollArea className="h-[60vh] max-h-[60vh] pr-6">
+                    <div className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="category">Category</Label>
+                            <Controller
+                                name="category"
+                                control={control}
+                                render={({ field }) => (
+                                    <Select onValueChange={field.onChange} value={field.value} defaultValue={initialCategory || "Bug Report"}>
+                                        <SelectTrigger id="category">
+                                            <SelectValue placeholder="Select a category" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="Bug Report">Bug Report</SelectItem>
+                                            <SelectItem value="Format/Feature Request">Format/Feature Request</SelectItem>
+                                            <SelectItem value="UX Feedback">UX Feedback</SelectItem>
+                                            <SelectItem value="Performance Issue">Performance Issue</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            />
+                            {errors.category && <p className="text-xs text-destructive">{errors.category.message}</p>}
+                        </div>
+                        
+                        {['Bug Report', 'UX Feedback', 'Performance Issue'].includes(watchedCategory) && (
+                            <>
+                                <div className="space-y-2">
+                                    <Label htmlFor="title">Title</Label>
+                                    <Input id="title" {...register('title')} placeholder="A short summary of the issue" />
+                                    {errors.title && <p className="text-xs text-destructive">{errors.title.message}</p>}
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="description">Steps to Reproduce</Label>
+                                    <Textarea id="description" {...register('description')} placeholder="Please describe the issue in detail..." />
+                                    {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
+                                </div>
+                            </>
                         )}
-                    />
-                    {errors.category && <p className="text-xs text-destructive">{errors.category.message}</p>}
-                </div>
-                
-                {['Bug Report', 'UX Feedback', 'Performance Issue'].includes(watchedCategory) && (
-                     <>
-                        <div className="space-y-2">
-                            <Label htmlFor="title">Title</Label>
-                            <Input id="title" {...register('title')} placeholder="A short summary of the issue" />
-                            {errors.title && <p className="text-xs text-destructive">{errors.title.message}</p>}
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="description">Steps to Reproduce</Label>
-                            <Textarea id="description" {...register('description')} placeholder="Please describe the issue in detail..." />
-                            {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
-                        </div>
-                    </>
-                )}
 
-                {watchedCategory === 'Format/Feature Request' && (
-                    <>
+                        {watchedCategory === 'Format/Feature Request' && (
+                            <>
+                                <div className="space-y-2">
+                                    <Label htmlFor="description">Desired Format(s) or Feature</Label>
+                                    <Textarea id="description" {...register('description')} placeholder="e.g., Support for .TIFF files, or 'a tool to add watermarks'" />
+                                    {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="useCase">Use Case</Label>
+                                    <Textarea id="useCase" {...register('useCase')} placeholder="How would this feature help you? (e.g., 'I need to convert TIFFs from my scanner.')" />
+                                </div>
+                            </>
+                        )}
+                        
                         <div className="space-y-2">
-                            <Label htmlFor="description">Desired Format(s) or Feature</Label>
-                            <Textarea id="description" {...register('description')} placeholder="e.g., Support for .TIFF files, or 'a tool to add watermarks'" />
-                            {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
+                            <Label htmlFor="email">Your Email (Optional)</Label>
+                            <Input id="email" type="email" {...register('email')} placeholder="For if we need to follow up" />
+                            {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
                         </div>
-                         <div className="space-y-2">
-                            <Label htmlFor="useCase">Use Case</Label>
-                            <Textarea id="useCase" {...register('useCase')} placeholder="How would this feature help you? (e.g., 'I need to convert TIFFs from my scanner.')" />
-                        </div>
-                    </>
-                )}
-                
-                 <div className="space-y-2">
-                    <Label htmlFor="email">Your Email (Optional)</Label>
-                    <Input id="email" type="email" {...register('email')} placeholder="For if we need to follow up" />
-                     {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
-                </div>
-                
-                <p className="text-xs text-muted-foreground pt-2">No files are uploaded; only your message and environment info are sent.</p>
-
+                        
+                        <p className="text-xs text-muted-foreground pt-2">No files are uploaded; only your message and environment info are sent.</p>
+                    </div>
+                </ScrollArea>
                 <DialogFooter>
                     <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
                     <Button type="submit" disabled={isSubmitting}>

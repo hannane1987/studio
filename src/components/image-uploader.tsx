@@ -257,10 +257,10 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
                                                     alt={field.name}
                                                     width={64}
                                                     height={64}
-                                                    className="w-16 h-16 object-contain rounded-md border"
+                                                    className="w-16 h-16 object-contain rounded-md border flex-shrink-0"
                                                 />
-                                                <div className="flex-grow space-y-1">
-                                                    <p className="text-sm font-medium leading-none truncate">{field.name}</p>
+                                                <div className="flex-grow space-y-1 min-w-0">
+                                                    <p className="text-sm font-medium leading-none truncate break-all">{field.name}</p>
                                                     <div className="flex items-center gap-2">
                                                         <p className="text-xs text-muted-foreground">{formatBytes(field.size)}</p>
                                                         {field.size > LARGE_FILE_THRESHOLD && (
@@ -284,7 +284,7 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
                                                     instructionInput(index)
                                                     )}
                                                 </div>
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => handleRemoveFile(index)}>
+                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground flex-shrink-0" onClick={() => handleRemoveFile(index)}>
                                                     <X className="h-4 w-4" />
                                                     <span className="sr-only">Remove</span>
                                                 </Button>
@@ -316,3 +316,5 @@ export function ImageUploader({ control, fields, append, remove, move, setValue 
       </>
   );
 }
+
+    

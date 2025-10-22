@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -25,28 +26,31 @@ export function OnboardingTooltip({
 }: OnboardingTooltipProps) {
   const { hasBeenSeen, markAsSeen } = useOnboarding();
   const [isOpen, setIsOpen] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
 
-  // Use an effect to open the tooltip only after the component has mounted
-  // and if it hasn't been seen before. This avoids server/client mismatches.
+  // Ensure component only renders logic on the client after mounting
   useEffect(() => {
-    // Only run on the client
-    if (typeof window !== 'undefined' && !hasBeenSeen(tooltipId)) {
+    setIsMounted(true);
+  }, []);
+  
+  useEffect(() => {
+    // Only run on the client after mounting
+    if (isMounted && !hasBeenSeen(tooltipId)) {
         // A small delay can prevent it from appearing too abruptly on page load
         const timer = setTimeout(() => {
             setIsOpen(true);
         }, 500);
         return () => clearTimeout(timer);
     }
-  }, [tooltipId, hasBeenSeen]);
+  }, [tooltipId, hasBeenSeen, isMounted]);
 
   const handleDismiss = () => {
     setIsOpen(false);
     markAsSeen(tooltipId);
   };
 
-  // The Popover is only rendered on the client, and its `open` state is controlled.
-  // When `hasBeenSeen` is true, we don't even need to render the popover.
-  if (typeof window === 'undefined' || hasBeenSeen(tooltipId)) {
+  // Do not render the Popover until the component has mounted on the client
+  if (!isMounted || hasBeenSeen(tooltipId)) {
     return <>{children}</>;
   }
 

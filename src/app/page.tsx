@@ -166,7 +166,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-3xl py-12 md:py-20">
-        <h2 className="text-center text-3xl font-bold mb-8 font-headline">Frequently Asked Questions</h2>
+        <h2 className="text-center text-3xl font-bold mb-8 font-headline">FAQ</h2>
         <Accordion type="single" collapsible className="w-full">
           {faqItems.map((item, index) => (
             <AccordionItem value={`item-${index + 1}`} key={index}>

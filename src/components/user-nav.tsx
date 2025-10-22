@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUser, useAuth } from '@/firebase';
-import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
+import { initiateGoogleSignIn } from '@/firebase/non-blocking-login';
 import { Loader2, LogIn, LogOut, User as UserIcon, History } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import Link from 'next/link';
@@ -23,7 +23,7 @@ export function UserNav() {
 
   const handleSignIn = () => {
     if (!auth.currentUser) {
-      initiateAnonymousSignIn(auth);
+      initiateGoogleSignIn(auth);
     }
   };
 
@@ -39,7 +39,7 @@ export function UserNav() {
     return (
       <Button variant="outline" size="sm" onClick={handleSignIn}>
         <LogIn className="mr-2 h-4 w-4" />
-        Sign In
+        Sign In with Google
       </Button>
     );
   }

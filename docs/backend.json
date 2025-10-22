@@ -209,7 +209,8 @@
   "auth": {
     "providers": [
       "password",
-      "anonymous"
+      "anonymous",
+      "google.com"
     ]
   },
   "firestore": {
@@ -288,5 +289,3 @@
     "reasoning": "The Firestore structure is designed to efficiently store user data, presets, and conversion events while prioritizing security and scalability. User-specific data (presets, conversion events) is stored in subcollections under `/users/{userId}`. This structure makes ownership-based security rules simple and efficient. The `/feedback` and `/analyticsEvents` collections are separate to allow write access for all authenticated users, including anonymous ones. The `/public_presets` collection is added for globally available presets, with read-only access for all users."
   }
 }
-
-    

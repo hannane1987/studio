@@ -10,6 +10,7 @@ import { ProBetaModal } from '@/components/pro-beta-modal';
 import { cn } from "@/lib/utils";
 import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
+import Link from 'next/link';
 
 const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC", "PDF", "PSD", "DXF"];
 const proFormats = ["PSD Pro", "DWG/DXF Pro"];
@@ -17,15 +18,18 @@ const proFormats = ["PSD Pro", "DWG/DXF Pro"];
 const faqItems = [
     {
         question: "What's 'Pro (Beta)'?",
-        answer: "Pro (Beta) is a preview of our upcoming powerful, server-side conversion engine for professionals. It’s designed for large files and complex formats that can't be handled in the browser. Pricing will always be shown upfront with a guaranteed quote before you commit to a job."
+        answer: "Pro (Beta) is a preview of our upcoming powerful, server-side conversion engine for professionals. It’s designed for large files and complex formats that can't be handled in the browser. Pricing will always be shown upfront with a guaranteed quote before you commit to a job.",
+        link: "/pro"
     },
     {
         question: "Do you support large PSDs or CMYK/16-bit?",
-        answer: "Today’s free tools run client-side and work best with RGB, 8-bit PSDs under ~100 MB. Pro (Beta) will add server-side rendering for large, layer-heavy, CMYK/16-bit files—privacy-respecting and time-boxed."
+        answer: "Today’s free tools run client-side and work best with RGB, 8-bit PSDs under ~100 MB. Pro (Beta) will add server-side rendering for large, layer-heavy, CMYK/16-bit files—privacy-respecting and time-boxed.",
+        link: "/pro"
     },
     {
         question: "Can you handle complex DWG/DXF?",
-        answer: "2D DXF works in-browser. Pro (Beta) will add high-fidelity DWG/DXF via secure cloud processing for intricate drawings and 3D entities."
+        answer: "2D DXF works in-browser. Pro (Beta) will add high-fidelity DWG/DXF via secure cloud processing for intricate drawings and 3D entities.",
+        link: "/pro"
     },
     {
         question: "Is my image ever uploaded to a server or stored?",
@@ -33,7 +37,8 @@ const faqItems = [
     },
     {
         question: "Which image formats can I convert?",
-        answer: "You can convert between JPEG, PNG, GIF, AVIF, WebP, and HEIC. You can also convert PDF pages to images and import basic PSD and DXF files. More formats are coming soon!"
+        answer: "You can convert between JPEG, PNG, GIF, AVIF, WebP, and HEIC. You can also convert PDF pages to images and import basic PSD and DXF files. More formats are coming soon!",
+        link: "/learn"
     },
     {
         question: "Does converting an image reduce quality?",
@@ -45,7 +50,8 @@ const faqItems = [
     },
     {
         question: "I need to resize or compress my image. Is it possible?",
-        answer: "Yes! Just type your requirements (like “resize to 500px wide” or “compress to 80%”) in the instructions box for a specific image and the tool will handle it for you."
+        answer: "Yes! Just type your requirements (like “resize to 500px wide” or “compress to 80%”) in the instructions box for a specific image and the tool will handle it for you.",
+        link: "/prompts"
     }
 ];
 
@@ -117,11 +123,11 @@ export default function Home() {
         </div>
 
         <h1 className="text-4xl md:text-6xl font-extrabold tracking-tighter text-foreground font-headline">
-          RenameIT
+          Free Online Image & PDF Converter
         </h1>
         <p className="max-w-3xl text-lg md:text-xl text-muted-foreground leading-tight font-sans">
           <Lock className="inline-block h-7 w-7 text-green-500 mr-2 animate-pulse-subtle" />
-          <span className="font-bold text-foreground text-xl md:text-2xl">100% Private.</span> Your go-to for instant image and PDF conversions. Drag & drop files to start, or explore AI power and web optimization below!
+          <span className="font-bold text-foreground text-xl md:text-2xl">100% Private.</span> Convert, resize, and optimize files securely in your browser. Drag & drop to start.
         </p>
       </section>
 
@@ -167,6 +173,11 @@ export default function Home() {
               <AccordionTrigger className="text-left">{item.question}</AccordionTrigger>
               <AccordionContent className="text-muted-foreground">
                 {item.answer}
+                {item.link && (
+                  <Link href={item.link} className="text-primary hover:underline ml-1">
+                    Learn more.
+                  </Link>
+                )}
               </AccordionContent>
             </AccordionItem>
           ))}

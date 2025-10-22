@@ -1,8 +1,11 @@
+# See https://www.robotstxt.org/robotstxt.html for documentation on how to use the robots.txt file
+
 User-agent: *
 Allow: /
 
-# Disallowed routes
-Disallow: /admin
-Disallow: /history
+# Disallow admin and user-specific pages
+Disallow: /admin/
+Disallow: /history/
 
+# Point crawlers to the sitemap
 Sitemap: https://www.renameit.tools/sitemap.xml

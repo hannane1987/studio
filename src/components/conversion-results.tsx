@@ -55,6 +55,10 @@ async function downloadAsZip(results: ConversionResult[]) {
 function ResultCard({ result }: { result: ConversionResult }) {
   const canOptimize = result.outputFormat === 'PDF' && result.sourceImages && result.sourceImages.length > 0;
 
+  const handleDownload = () => {
+    saveAs(result.convertedUrl, result.fileName);
+  };
+
   return (
       <Card className="overflow-hidden">
         <CardContent className="p-4 grid grid-cols-1 gap-4 items-center">
@@ -113,11 +117,9 @@ function ResultCard({ result }: { result: ConversionResult }) {
               </div>
                <div className="flex justify-between items-center text-xs text-muted-foreground px-1">
                  <span className="font-semibold text-foreground">{formatBytes(result.convertedSize)}</span>
-                 <Button asChild size="sm" variant="ghost" className="h-auto px-2 py-1">
-                    <a href={result.convertedUrl} download={result.fileName}>
-                      <Download className="mr-1.5 h-3 w-3" />
-                      Download
-                    </a>
+                 <Button onClick={handleDownload} size="sm" variant="ghost" className="h-auto px-2 py-1">
+                    <Download className="mr-1.5 h-3 w-3" />
+                    Download
                   </Button>
                </div>
             </div>

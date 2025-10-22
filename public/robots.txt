@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+# Disallowed routes
+Disallow: /admin
+Disallow: /history
+
+Sitemap: https://www.renameit.tools/sitemap.xml

@@ -6,6 +6,17 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Copy, Wand2 } from "lucide-react";
 import Link from "next/link";
+import type { Metadata } from 'next';
+
+// export const metadata: Metadata = {
+//   title: 'AI Image Prompt Library for Creative Conversions',
+//   description: 'Explore a library of creative AI prompts for image editing and conversion. Use natural language to apply styles, resize, and manipulate your images instantly.',
+//   keywords: ['ai image prompts', 'creative ai prompts', 'image generation prompts', 'ai image editing', 'natural language image editing'],
+//   openGraph: {
+//     title: 'AI Image Prompt Library | RenameIT',
+//     description: 'Discover powerful AI prompts to transform your images with simple text commands.',
+//   },
+// };
 
 const promptCategories = [
     {

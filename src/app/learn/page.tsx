@@ -1,6 +1,17 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CheckCircle, XCircle } from "lucide-react";
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Image Formats Explained (JPEG, PNG, WebP, AVIF)',
+  description: 'An expert guide to understanding image file formats. Learn the difference between JPEG, PNG, WebP, AVIF, and GIF to choose the best one for your needs.',
+  keywords: ['image formats explained', 'jpeg vs png', 'webp guide', 'avif format', 'image optimization', 'file formats'],
+   openGraph: {
+    title: 'Image Format Deep Dive | RenameIT',
+    description: 'Learn when to use JPEG, PNG, WebP, or AVIF for the best quality and performance.',
+  },
+};
 
 const formatDetails = [
     {

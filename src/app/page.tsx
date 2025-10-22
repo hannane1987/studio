@@ -10,7 +10,6 @@ import { ProBetaModal } from '@/components/pro-beta-modal';
 import { cn } from "@/lib/utils";
 import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { AdBanner } from '@/components/ad-banner';
 
 const supportedFormats = ["JPEG", "PNG", "GIF", "AVIF", "WebP", "HEIC", "PDF", "PSD", "DXF"];
 const proFormats = ["PSD Pro", "DWG/DXF Pro"];
@@ -146,12 +145,7 @@ export default function Home() {
         </div>
       </section>
       
-      <div className="my-8 flex justify-center">
-        <AdBanner
-          data-ad-client="ca-pub-5084643781522832"
-          data-ad-slot="YOUR_AD_SLOT_ID"
-        />
-      </div>
+      <div className="my-8" />
 
       <section className="text-center mt-8 space-y-2">
         <p className="text-sm text-muted-foreground">
@@ -179,12 +173,7 @@ export default function Home() {
         </Accordion>
       </section>
 
-      <div className="my-8 flex justify-center">
-        <AdBanner
-          data-ad-client="ca-pub-5084643781522832"
-          data-ad-slot="YOUR_AD_SLOT_ID"
-        />
-      </div>
+      <div className="my-8" />
 
       <ProBetaModal isOpen={isProModalOpen} onClose={() => setIsProModalOpen(false)} />
     </div>

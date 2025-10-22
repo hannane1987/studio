@@ -152,7 +152,7 @@ export default function Home() {
           Files never leave your device. 100% browser privacy.
         </p>
         <p className="text-xs text-muted-foreground">
-          PSD support is experimental. Large files (>100MB), CMYK, or 16-bit images may not work.
+          PSD support is experimental. Large files (&gt;100MB), CMYK, or 16-bit images may not work.
         </p>
         <p className="text-xs text-muted-foreground">
           DXF support is for 2D entities only. 3D objects and advanced entities may not render correctly.

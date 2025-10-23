@@ -80,8 +80,13 @@ export function ConversionForm() {
 
   const outputFormats = useMemo(() => {
     let formats = ["jpeg", "png", "gif", "webp", "avif"];
+    // Allow converting images to a single PDF
     if (containsImages && !containsPdf && !containsPsd && !containsDxf) {
       formats.push("pdf");
+    }
+    // Allow compressing an uploaded PDF to a new PDF
+    if (containsPdf) {
+        if (!formats.includes('pdf')) formats.push("pdf");
     }
     if (containsDxf) {
         if (!formats.includes('svg')) formats.push("svg");

@@ -72,6 +72,36 @@ async function performImageToPdfConversion(files: FileWithInstructions[], qualit
     return doc.output('blob');
 }
 
+async function performPdfToPdfConversion(file: File, quality: number): Promise<Blob> {
+    const doc = new jsPDF();
+    const jpegQuality = quality / 100;
+
+    const typedArray = new Uint8Array(await file.arrayBuffer());
+    const pdf = await pdfjsLib.getDocument(typedArray).promise;
+
+    for (let i = 1; i <= pdf.numPages; i++) {
+        self.postMessage({ type: 'PROGRESS', payload: `Compressing Page ${i} of ${pdf.numPages}...` });
+        const page = await pdf.getPage(i);
+        const viewport = page.getViewport({ scale: 1.5 }); // Use a reasonable scale
+        const canvas = new OffscreenCanvas(viewport.width, viewport.height);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error("Could not get OffscreenCanvas context");
+
+        await page.render({ canvasContext: context, viewport }).promise;
+
+        const jpegDataUrl = await canvasToDataUrl(canvas, 'image/jpeg', jpegQuality);
+
+        if (i > 1) doc.addPage();
+
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        
+        doc.addImage(jpegDataUrl, 'JPEG', 0, 0, pageWidth, pageHeight, undefined, 'FAST');
+    }
+
+    return doc.output('blob');
+}
+
 
 async function canvasToDataUrl(canvas: OffscreenCanvas, mimeType: string, quality?: number): Promise<string> {
     const blob = await canvas.convertToBlob({ type: mimeType, quality });
@@ -290,21 +320,42 @@ self.onmessage = async (event: MessageEvent<{ type: string; payload: WorkerPaylo
             const data = payload;
 
             if (data.imageFormat === 'pdf') {
-                self.postMessage({ type: 'PROGRESS', payload: 'Generating PDF...' });
+                const pdfFiles = data.files.filter(f => f.type === 'application/pdf');
                 const imageFiles = data.files.filter(f => f.type.startsWith('image/') && !f.type.includes('dxf'));
-                if (imageFiles.length === 0) {
-                    throw new Error("No images to convert to PDF");
+
+                if (pdfFiles.length > 0 && imageFiles.length === 0) {
+                    // PDF to PDF compression
+                    for (const fileInfo of pdfFiles) {
+                         self.postMessage({ type: 'PROGRESS', payload: `Compressing ${fileInfo.name}...` });
+                         const pdfBlob = await performPdfToPdfConversion(fileInfo.file, data.quality[0]);
+                         const result: ConversionResult = {
+                            fileName: `compressed-${fileInfo.name}`,
+                            sourceType: 'pdf',
+                            originalSize: fileInfo.size,
+                            convertedSize: pdfBlob.size,
+                            convertedUrl: '', // Filled by main thread
+                            outputFormat: 'PDF',
+                            sourceImages: [] // Not applicable here
+                        };
+                        self.postMessage({ type: 'RESULT', payload: { ...result, blob: pdfBlob } });
+                    }
+                } else if (imageFiles.length > 0) {
+                    // Image to PDF conversion
+                    self.postMessage({ type: 'PROGRESS', payload: 'Generating PDF...' });
+                    const pdfBlob = await performImageToPdfConversion(imageFiles, data.quality[0]);
+                    const result: ConversionResult = {
+                        fileName: 'converted-images.pdf',
+                        sourceType: 'image',
+                        convertedSize: pdfBlob.size,
+                        convertedUrl: '', // Filled by main thread
+                        outputFormat: 'PDF',
+                        sourceImages: imageFiles
+                    };
+                    self.postMessage({ type: 'RESULT', payload: { ...result, blob: pdfBlob } });
+                } else {
+                     throw new Error("Invalid file combination for PDF output.");
                 }
-                const pdfBlob = await performImageToPdfConversion(imageFiles, data.quality[0]);
-                const result: ConversionResult = {
-                    fileName: 'converted-images.pdf',
-                    sourceType: 'image',
-                    convertedSize: pdfBlob.size,
-                    convertedUrl: '', // Filled by main thread
-                    outputFormat: 'PDF',
-                    sourceImages: imageFiles
-                };
-                self.postMessage({ type: 'RESULT', payload: { ...result, blob: pdfBlob } });
+
             } else {
                 for (const fileInfo of data.files) {
                     const file = fileInfo.file;

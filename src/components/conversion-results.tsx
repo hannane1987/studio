@@ -66,13 +66,13 @@ function ResultCard({ result }: { result: ConversionResult }) {
             {/* Original Item Column */}
             <div className="space-y-2 w-1/2">
               <p className="text-sm font-medium text-center text-muted-foreground">
-                {result.outputFormat === 'PDF' ? 'Source Images' : 'Original'}
+                {result.outputFormat === 'PDF' ? 'Source' : 'Original'}
               </p>
               <div className="aspect-video bg-muted rounded-md flex items-center justify-center overflow-hidden border">
                   {result.sourceType === 'pdf' ? (
                      <div className="flex flex-col items-center gap-2 text-muted-foreground">
                           <FileText className="h-10 w-10" />
-                          <span className="text-xs font-medium">Page {result.originalPage} of PDF</span>
+                          <span className="text-xs font-medium">{result.originalPage ? `Page ${result.originalPage} of PDF` : 'PDF Document'}</span>
                      </div>
                   ) : result.originalUrl ? (
                     <Image
@@ -88,10 +88,10 @@ function ResultCard({ result }: { result: ConversionResult }) {
                     </div>
                   )}
               </div>
-               {result.sourceType !== 'pdf' && result.originalSize && (
+               {result.originalSize && (
                  <p className="text-xs text-muted-foreground text-center">{formatBytes(result.originalSize)}</p>
                )}
-               {result.outputFormat === 'PDF' && (
+               {result.outputFormat === 'PDF' && result.sourceType === 'image' && (
                   <p className="text-xs text-muted-foreground text-center">{result.sourceImages?.length} images combined</p>
                )}
             </div>

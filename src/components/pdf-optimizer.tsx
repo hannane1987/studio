@@ -1,72 +1,18 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Loader2, Download, Sparkles } from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
 import type { FileWithInstructions } from "@/lib/types";
-import { jsPDF } from "jspdf";
 
 interface PdfOptimizerProps {
     sourceImages: FileWithInstructions[];
     initialSize: number;
 }
-
-async function performImageToPdfConversion(files: FileWithInstructions[], quality: number = 100): Promise<Blob> {
-    const doc = new jsPDF();
-    const jpegQuality = quality / 100;
-    
-    for (let i = 0; i < files.length; i++) {
-        const fileInfo = files[i];
-        if (i > 0) {
-            doc.addPage();
-        }
-        
-        const img = new Image();
-        const objectUrl = fileInfo.objectUrl;
-        img.src = objectUrl;
-        
-        await new Promise((resolve, reject) => {
-          img.onload = resolve;
-          img.onerror = reject;
-        });
-
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) throw new Error('Could not get canvas context');
-        ctx.drawImage(img, 0, 0);
-
-        const jpegDataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
-
-        const pageWidth = doc.internal.pageSize.getWidth();
-        const pageHeight = doc.internal.pageSize.getHeight();
-        const pageAspectRatio = pageWidth / pageHeight;
-        const imageAspectRatio = img.width / img.height;
-
-        let imgWidth, imgHeight;
-
-        if (imageAspectRatio > pageAspectRatio) {
-            imgWidth = pageWidth;
-            imgHeight = pageWidth / imageAspectRatio;
-        } else {
-            imgHeight = pageHeight;
-            imgWidth = pageHeight * imageAspectRatio;
-        }
-        
-        const x = (pageWidth - imgWidth) / 2;
-        const y = (pageHeight - imgHeight) / 2;
-
-        doc.addImage(jpegDataUrl, 'JPEG', x, y, imgWidth, imgHeight, undefined, 'FAST');
-    }
-    
-    return doc.output('blob');
-}
-
 
 function formatBytes(bytes: number, decimals = 2) {
     if (bytes <= 0) return '0 Bytes';
@@ -82,48 +28,57 @@ export function PdfOptimizer({ sourceImages, initialSize }: PdfOptimizerProps) {
     const [isOptimizing, setIsOptimizing] = useState(true);
     const [optimizedSize, setOptimizedSize] = useState<number | null>(initialSize);
     const [optimizedUrl, setOptimizedUrl] = useState<string | null>(null);
+    const workerRef = useRef<Worker | null>(null);
 
     const debouncedQuality = useDebounce(quality, 500);
 
     useEffect(() => {
-        let urlToRevoke: string | null = null;
+        // Initialize the worker
+        workerRef.current = new Worker(new URL('../workers/pdf-optimizer.worker.ts', import.meta.url));
 
-        const optimize = async () => {
-            if (!sourceImages || sourceImages.length === 0) return;
-            
-            setIsOptimizing(true);
-            try {
-                const optimizedBlob = await performImageToPdfConversion(sourceImages, debouncedQuality[0]);
-                
+        workerRef.current.onmessage = (event: MessageEvent) => {
+            const { type, payload } = event.data;
+            if (type === 'RESULT') {
                 if (optimizedUrl) {
-                    urlToRevoke = optimizedUrl;
+                    URL.revokeObjectURL(optimizedUrl);
                 }
-                
-                const newUrl = URL.createObjectURL(optimizedBlob);
-                setOptimizedSize(optimizedBlob.size);
+                const newUrl = URL.createObjectURL(payload.blob);
                 setOptimizedUrl(newUrl);
-
-            } catch (error) {
-                console.error("PDF optimization failed:", error);
-                setOptimizedSize(null);
-                setOptimizedUrl(null);
-            } finally {
+                setOptimizedSize(payload.blob.size);
                 setIsOptimizing(false);
-                 if (urlToRevoke) {
-                    URL.revokeObjectURL(urlToRevoke);
-                }
+            } else if (type === 'ERROR') {
+                console.error("PDF optimization failed:", payload.error);
+                setIsOptimizing(false);
             }
         };
 
-        optimize();
-
+        // Terminate worker on cleanup
         return () => {
-            if (optimizedUrl && !urlToRevoke) {
+            if (workerRef.current) {
+                workerRef.current.terminate();
+            }
+            if (optimizedUrl) {
                 URL.revokeObjectURL(optimizedUrl);
             }
         };
-    // The dependency array is critical. It ensures this effect re-runs whenever the quality changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        if (workerRef.current && sourceImages.length > 0) {
+            setIsOptimizing(true);
+            
+            // We need to transfer the files as structured-cloneable objects
+            const filesForWorker = sourceImages.map(f => ({
+                file: f.file,
+                objectUrl: f.objectUrl, // Pass URL for worker to fetch if needed
+            }));
+
+            workerRef.current.postMessage({
+                files: filesForWorker,
+                quality: debouncedQuality[0],
+            });
+        }
     }, [debouncedQuality, sourceImages]);
 
 

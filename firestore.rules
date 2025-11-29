@@ -151,20 +151,16 @@ service cloud.firestore {
     }
 
     /**
-     * @description Allow all authenticated users to submit analytics events, but prevent modifications.
+     * @description Allow any user (authenticated or not) to submit analytics events, but prevent modifications.
      * @path /analyticsEvents/{eventId}
-     * @allow (create) Authenticated user creates an analytics event.
-     * @deny (create) Unauthenticated user attempts to create an analytics event.
+     * @allow (create) Any user can create an analytics event.
      * @allow (get, list) Any user can read analytics events.
      * @deny (update, delete) No one can update or delete analytics events.
-     * @principle Allows public read access with no modifications allowed.
+     * @principle Allows public read-write access for creation, but no modifications.
      */
     match /analyticsEvents/{eventId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
       allow get, list: if true;
-      allow create: if isSignedIn();
+      allow create: if true; // Allow anyone to create analytics events
       allow update, delete: if false;
     }
   }
